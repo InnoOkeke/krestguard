@@ -1,29 +1,57 @@
 # KrestGuard — Fail-Closed BNB Chain Network-Privacy Infrastructure over Nym Mixnet
 
-**Hide your IP address and network metadata from BNB Chain RPC providers — across browsers, wallets, dApps, and AI agents.**
+**Live Production App:** [https://krestguard.vercel.app](https://krestguard.vercel.app)  
+**Track:** BNB Chain Privacy Hackathon — **Nym Network Privacy for Wallets, Apps and Agents**  
+**Network:** BNB Smart Chain Testnet (Chain ID `97`, full read/write) & BSC Mainnet (Chain ID `56`, read-only)
 
-Every time a normal BNB Chain wallet checks a balance, reads a BEP-20 token, or broadcasts a transaction, the RPC provider sees your real IP address alongside your wallet addresses. Querying multiple wallets from one browser links them together permanently.
+> **Hide your IP address and network metadata from every BNB Chain RPC — across browsers, existing wallets (Rabby / MetaMask), dApps, and onchain AI agents — with hard fail-closed enforcement and zero silent clearnet fallback.**
 
-**KrestGuard** solves this as a **reusable privacy-routing infrastructure layer** for BNB Chain powered by the **Nym 5-hop Sphinx mixnet** (`@nymproject/mix-fetch` / `smolmix-wasm`), shipped with three integrated components:
+---
 
-1. **`@krestguard/transport` (`packages/transport/`)** — Drop-in fail-closed `viem` custom transport + browser `LeakGuard` (`window.fetch` / `XHR` interceptor) + randomized multi-wallet timing jitter + Routing Report serializer.
-2. **KrestGuard Local Privacy RPC Proxy (`cli/proxy.mjs`)** — A local JSON-RPC server (`http://127.0.0.1:8549`) that lets **MetaMask, Rabby, Foundry (`cast`), Hardhat, or any BNB AI Agent** route 100% of BNB Chain RPC traffic through the Nym mixnet with live `net.client.socket` zero-bypass verification.
-3. **KrestGuard Private BNB Wallet & Live Routing Report Studio (`web/`)** — An Apple-inspired dark-mode web wallet with strict HTTP `Content-Security-Policy` enforcement (BSC RPC hosts omitted from `connect-src`), local in-browser multi-wallet signing (preventing MetaMask RPC leaks), native tBNB + BEP-20 operations, offline EIP-712 signing, and a live 4-part interactive **Routing Report**.
+## The Problem
+
+Every time a standard BNB Chain wallet, dApp, or AI agent checks a balance (`eth_getBalance`), reads a BEP-20 contract (`eth_call`), estimates gas (`eth_estimateGas`), or broadcasts a signed transaction (`eth_sendRawTransaction`), the JSON-RPC provider sees **your real IP address right alongside your wallet address**. Worse, querying multiple accounts from one browser fires simultaneous bursts that permanently link your Main, Trading, and Burner wallets together at the network layer.
+
+---
+
+## What KrestGuard Delivers
+
+Rather than building a single-purpose demo page, **KrestGuard** ships a complete **3-layer reusable privacy-routing stack** for BNB Chain powered by the **Nym 5-hop Sphinx mixnet** (`@nymproject/mix-fetch@3.1.2` / `smolmix-wasm`):
+
+1. **`@krestguard/transport` (`packages/transport/`) — Reusable `viem` Privacy Layer**
+   - Drop-in fail-closed `viem` custom transport routing 100% of BNB Chain JSON-RPC calls strictly through Nym `mixFetch`.
+   - **Automatic fail-closed multi-RPC failover strictly over Nym:** rotates across port-443 BNB Chain RPC endpoints (`bsc-testnet-dataseed.bnbchain.org` → `bsc-testnet-rpc.publicnode.com` → `bsc-testnet.drpc.org`) on timeout or HTTP `403`/`429`/`5xx`, remembering the fastest healthy endpoint — **never** falling back to clearnet.
+   - **Runtime `LeakGuard`:** intercepts `window.fetch` and `XMLHttpRequest` to hard-block any accidental clearnet request to routed BSC RPC hosts.
+   - **Anti-Correlation Timing Jitter:** optional randomized delay (`220–780 ms`) breaking cross-wallet simultaneous burst correlation.
+   - **RFC 5737 Routing Report Serializer:** exports verifiable Markdown & JSON reports with clearnet IPs auto-redacted to `203.0.113.x`.
+
+2. **KrestGuard Local Privacy RPC Proxy (`cli/proxy.mjs`) — For MetaMask, Rabby, Foundry, Hardhat & AI Agents**
+   - Exposes a standard JSON-RPC HTTP endpoint on `http://127.0.0.1:8549` that forwards 100% of requests over Nym with automatic multi-RPC failover.
+   - Continuously audits outbound TCP connections via Node.js `node:diagnostics_channel` (`net.client.socket`) to verify **`0` direct clearnet RPC sockets**.
+   - Includes `GET /health`, `GET /telemetry`, and `POST /kill-switch` (returns HTTP `503` / JSON-RPC `-32099` when engaged).
+
+3. **KrestGuard Private BNB Wallet & Live Routing Report Studio (`web/`)**
+   - **Strict Browser CSP Boundary (`web/next.config.ts`):** All BSC RPC hosts are physically excluded from HTTP `Content-Security-Policy` `connect-src`. Even if application code had a bug, the browser engine physically blocks clearnet RPC leakage.
+   - **Isolated Local Multi-Wallet Vault:** Generates isolated `Main Vault`, `DeFi / Trading`, and `Stealth Burner` keys in browser `localStorage` (+ burner creation & testnet key import) and signs transactions & **EIP-712 typed data** 100% locally in-browser so no browser wallet extension leaks RPC traffic.
+   - **Proactive Tunnel Health Monitor:** Polls `smolmix-wasm` state to detect decentralized exit drops (`ExitSilent`) and offers 1-click **Rotate Exit** / **Reconnect Fresh Nym Exit** while remaining fail-closed.
+   - **Interactive 4-Part Verifiable Routing Report:** One-click live audit covering Outbound Flow Inventory, Echo IP Comparison, Live CSP/LeakGuard & Kill-Switch Bypass Proofs, and 4 real BNB Chain latency benchmarks — with instant `.md` and `.json` export.
+   - **Zero External Asset Leaks:** System typography and inline SVGs bundled locally — zero Google Fonts CDN requests, zero analytics, zero third-party trackers.
 
 ---
 
 ## Honest Threat Model
 
-KrestGuard does **not** claim "zero metadata" or absolute anonymity. Following Nym's documentation, here is what is protected vs. what remains disclosed:
+KrestGuard does **not** claim "zero metadata" or absolute anonymity. Following Nym's documentation, every protection and limitation is explicitly disclosed:
 
 | Dimension | Status | Explanation |
 | :--- | :--- | :--- |
-| **User IP vs. BSC RPC Provider** | **Protected** | Routed through Nym's 5-hop Sphinx mixnet; RPC sees a Nym IPR exit IP, not your origin IP |
-| **RPC Request Contents** | **Protected** | End-to-end TLS (`rustls` inside `smolmix-wasm`) terminates at the destination BSC RPC |
-| **Direct Clearnet RPC Fallback** | **Blocked (Fail-Closed)** | BSC RPC hosts are excluded from browser CSP `connect-src`; guarded by `LeakGuard` & transport kill-switch |
-| **Multi-Wallet Burst Correlation** | **Reduced** | Optional randomized jitter (220–780ms) staggers queries across isolated wallets |
-| **Nym Bootstrap & Entry Gateway** | **Disclosed Clearnet Exception** | Required for topology discovery (`validator.nymtech.net`) and entry gateway `wss://` ingress |
-| **On-Chain Addresses & Amounts** | **Public on BNB Chain** | Standard EVM ledger visibility (on-chain address privacy is explicitly outside Nym's track scope) |
+| **User IP vs. BSC RPC Provider** | **Protected** | Routed through Nym's 5-hop Sphinx mixnet; the RPC sees a Nym IPR exit IP, not your origin IP |
+| **RPC Request Contents** | **Protected** | End-to-end TLS (`rustls` inside `smolmix-wasm`) terminates directly at the destination BSC RPC |
+| **Direct Clearnet RPC Fallback** | **Blocked (Fail-Closed)** | BSC RPC hosts are omitted from HTTP CSP `connect-src` and blocked by `LeakGuard` + transport Kill-Switch |
+| **Multi-Wallet Burst Correlation** | **Reduced** | Optional randomized jitter (`220–780 ms`) staggers multi-wallet queries |
+| **Nym Bootstrap & Entry Gateway** | **Disclosed Clearnet Exception** | Required for topology discovery (`validator.nymtech.net`) and entry gateway `wss://` ingress; gateway sees client IP but never RPC destinations or TLS payloads |
+| **Echo IP Direct Baseline** | **Disclosed Clearnet Exception (User-Triggered)** | Only invoked when the user explicitly runs the Echo IP comparison proof; auto-redacted to `203.0.113.x` |
+| **On-Chain Addresses & Amounts** | **Public on BNB Chain** | Standard EVM ledger visibility (on-chain address privacy is outside Nym's network-privacy scope) |
 
 ---
 
@@ -33,17 +61,18 @@ KrestGuard does **not** claim "zero metadata" or absolute anonymity. Following N
 krestguard/
 ├── packages/transport/          # Reusable @krestguard/transport viem layer + LeakGuard + Report serializer
 │   └── src/
-│       ├── transport.ts         # Fail-closed createKrestGuardTransport() with zero clearnet fallback & jitter
+│       ├── transport.ts         # Fail-closed createKrestGuardTransport() with multi-RPC Nym failover & jitter
 │       ├── leakGuard.ts         # Browser window.fetch + XMLHttpRequest fail-closed guard
 │       ├── report.ts            # 4-part Routing Report Markdown/JSON serializer (RFC 5737 IP redaction)
 │       └── types.ts
 ├── cli/
 │   ├── proxy.mjs                # Local BNB Privacy RPC Proxy (127.0.0.1:8549 -> Nym Mixnet) + socket audit
+│   ├── test-proxy.mjs           # End-to-end automated proxy & Kill-Switch verifier
 │   └── generate-report.mjs      # Reproducible Node.js verifier -> generates ROUTING_REPORT.md & JSON
-├── web/                         # Next.js 15 Flagship Private BNB Wallet + Live Routing Report UI
+├── web/                         # Next.js 15 Flagship Private BNB Wallet + Live Routing Report Studio
 │   ├── next.config.ts           # Strict Content-Security-Policy (BSC RPC hosts physically omitted)
 │   └── src/
-│       ├── app/page.tsx         # KrestGuard Studio (Private Wallet / Routing Report / SDK & Proxy)
+│       ├── app/page.tsx         # KrestGuard Studio (Private Wallet / Routing Report / SDK & RPC Proxy)
 │       ├── components/          # MixnetVisualizer, WalletVault, RoutingReportPanel, InfraShowcase
 │       └── lib/                 # krestguardClient.ts, bnbTokens.ts
 ├── ROUTING_REPORT.md            # Live verified Nym Routing Report (generated by `npm run report`)
@@ -54,29 +83,35 @@ krestguard/
 
 ## Quickstart
 
-### 1. Run the Automated Routing Report Verifier (Node.js 22+)
+### 1. Try the Live Web App (No Setup Required)
+Open **[https://krestguard.vercel.app](https://krestguard.vercel.app)**, click **Connect Nym Mixnet**, then explore **Private Wallet**, **Routing Report → Run Complete Live Audit**, and **SDK & RPC Proxy**.
+
+### 2. Run the Automated Routing Report Verifier (Node.js 22+)
 ```bash
 npm --prefix cli install
 npm run report
 ```
-Verifies live Nym mixnet bootstrap, Echo IP comparison (with RFC 5737 redaction), `net.client.socket` zero-bypass socket audit, fail-closed kill-switch blocking, and 4 real BNB Smart Chain Testnet flows (including a live signed `eth_sendRawTransaction` broadcast over Nym when `KRESTGUARD_PRIVATE_KEY` is provided).
+Verifies live Nym mixnet bootstrap, Echo IP comparison (with RFC 5737 redaction), `net.client.socket` zero-bypass socket audit, fail-closed Kill-Switch blocking, and 4 real BNB Smart Chain Testnet flows (including a live signed `eth_sendRawTransaction` broadcast over Nym when `KRESTGUARD_PRIVATE_KEY` is provided).
 
-### 2. Run the Local BNB Privacy RPC Proxy (for MetaMask, Foundry, Hardhat, AI Agents)
+### 3. Run the Local BNB Privacy RPC Proxy (Rabby, MetaMask, Foundry, Hardhat, AI Agents)
 ```bash
 npm run proxy
-# Proxy listens on http://127.0.0.1:8549 (BSC Testnet)
-# Or for BSC Mainnet:
+# Listening at http://127.0.0.1:8549 (BSC Testnet, Chain ID 97)
+# Or for BSC Mainnet (Chain ID 56):
 npm run proxy:mainnet
 ```
-Test with Foundry or curl:
+Add `http://127.0.0.1:8549` as your custom BSC Testnet RPC in **Rabby** or **MetaMask**, or test via CLI:
 ```bash
 curl -s -X POST http://127.0.0.1:8549 \
   -H "content-type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}'
 ```
-Inspect live health & zero-bypass socket audit at `http://127.0.0.1:8549/health`.
+Inspect live health & zero-bypass socket telemetry at `http://127.0.0.1:8549/health`, or run the full automated proxy E2E test:
+```bash
+npm run test:proxy
+```
 
-### 3. Run the KrestGuard Web App (Private BNB Wallet + Interactive Routing Report)
+### 4. Run the Web App Locally
 ```bash
 npm --prefix web install
 npm run dev
@@ -85,7 +120,7 @@ Open `http://localhost:3001`.
 
 ---
 
-## Using `@krestguard/transport` in Your Own BNB App or Agent
+## Using `@krestguard/transport` in Any BNB Chain App or AI Agent
 
 ```ts
 import { createPublicClient } from 'viem';
@@ -93,34 +128,55 @@ import { bscTestnet } from 'viem/chains';
 import { setupMixTunnel, mixFetch } from '@nymproject/mix-fetch';
 import { createKrestGuardTransport, installLeakGuard } from '@krestguard/transport';
 
-installLeakGuard({ routedHosts: ['bsc-testnet-rpc.publicnode.com'], failClosed: true });
+installLeakGuard({
+  routedHosts: [
+    'bsc-testnet-dataseed.bnbchain.org',
+    'bsc-testnet-rpc.publicnode.com',
+    'bsc-testnet.drpc.org',
+  ],
+  failClosed: true,
+});
+
 await setupMixTunnel();
 
 const client = createPublicClient({
   chain: bscTestnet,
   transport: createKrestGuardTransport({
-    rpcUrl: 'https://bsc-testnet-rpc.publicnode.com',
+    rpcUrl: 'https://bsc-testnet-dataseed.bnbchain.org',
+    fallbackRpcUrls: [
+      'https://bsc-testnet-rpc.publicnode.com',
+      'https://bsc-testnet.drpc.org',
+    ],
     mixFetchFn: mixFetch,
     isTunnelReady: () => true,
     getJitterRangeMs: () => [220, 780],
   }),
 });
 
-const blockNumber = await client.getBlockNumber();
+const blockNumber = await client.getBlockNumber(); // 100% routed via Nym, fail-closed
 ```
 
 ---
 
 ## Verified Live Routing Report Evidence (BSC Testnet, Chain ID 97)
 
-- **Echo IP Proof (`https://api.ipify.org`):** Mixnet Exit IP `131.123.42.67` vs. redacted Clearnet IP `203.0.113.151` (**PASS — IPs Differ**)
-- **Node.js Socket Audit (`net.client.socket`):** **`0` direct TCP sockets** opened to `bsc-testnet-rpc.publicnode.com` across all mixnet RPC flows (**PASS**)
-- **Fail-Closed Kill-Switch Proof:** Hard-blocked RPC with `KRESTGUARD_FAIL_CLOSED` / HTTP `503` (`-32099`) (**PASS**)
-- **4 Real BNB Chain Testnet Flows Benchmarked:**
+- **Echo IP Proof (`https://api.ipify.org`):**
+  - CLI Node.js Verifier: Mixnet Exit IP `131.123.42.67` vs. redacted Clearnet IP `203.0.113.151` (**PASS — IPs Differ**)
+  - Live Browser Production App (`krestguard.vercel.app`): Mixnet Exit IP `89.36.161.171` vs. redacted Clearnet IP `203.0.113.151` (**PASS — IPs Differ**)
+- **Browser Network Boundary Verification (`https://krestguard.vercel.app`):** HTTP `200`, `Content-Security-Policy` active, all BSC RPC hosts physically excluded from `connect-src`.
+- **Node.js Socket Audit (`net.client.socket`):** **`0` direct TCP sockets** opened to BSC RPC hosts across all mixnet RPC flows (**PASS**).
+- **Fail-Closed Bypass & Kill-Switch Proofs:** Both direct `window.fetch` (blocked by CSP + `LeakGuard`) and transport Kill-Switch (`KRESTGUARD_FAIL_CLOSED` / Proxy HTTP `503` `-32099`) hard-block with zero clearnet fallback (**PASS**).
+- **4 Real BNB Chain Testnet Flows Benchmarked (CLI Verifier):**
   - `eth_getBalance`: **896 ms** via Nym vs. **460 ms** direct (+436 ms)
   - `eth_call` (`USDCMock` BEP-20 `balanceOf + symbol + decimals`): **10,558 ms** via Nym vs. **492 ms** direct
   - `eth_estimateGas`: **2,257 ms** via Nym vs. **267 ms** direct (+1,990 ms)
   - `eth_blockNumber`: **562 ms** via Nym vs. **274 ms** direct (+288 ms)
-- **Local Privacy RPC Proxy E2E (`npm run test:proxy`):** Verified live on `127.0.0.1:8551` (Exit IP `157.254.54.45`, `eth_chainId` `0x61`, `eth_blockNumber` `#151491340` in `788 ms`, Kill-Switch `503`, `0` direct RPC bypass sockets).
+- **Local Privacy RPC Proxy E2E (`npm run test:proxy`):** Verified live (Exit IP `157.254.54.45`, `eth_chainId` `0x61`, `eth_blockNumber` `#151491340` in `788 ms`, Kill-Switch `503`, `0` direct RPC bypass sockets) and verified working with **Rabby Wallet** on BSC Testnet.
 
-Full report: [ROUTING_REPORT.md](./ROUTING_REPORT.md) and [routing-report.json](./routing-report.json).
+Full reproducible report: [ROUTING_REPORT.md](./ROUTING_REPORT.md) and [routing-report.json](./routing-report.json).
+
+---
+
+## License
+
+MIT
