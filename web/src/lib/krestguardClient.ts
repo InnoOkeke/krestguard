@@ -724,6 +724,13 @@ export function buildOutboundFlowInventory(networkKey: NetworkKey): OutboundFlow
       exceptionReason: 'Explicitly required by Nym Routing Report spec; auto-redacted to 203.0.113.x on export',
     },
     {
+      flow: 'Local Privacy Bridge Control Plane (Optional, Loopback Only)',
+      destination: 'http://127.0.0.1:8549',
+      route: 'clearnet',
+      purpose: 'Polls health/telemetry & toggles Kill-Switch for the user’s local Rabby/MetaMask/OKX Nym bridge',
+      exceptionReason: 'Strictly localhost loopback (127.0.0.1) — never leaves the user’s own machine; outbound BNB RPC leaves the bridge via Nym mixnet',
+    },
+    {
       flow: 'Fonts, Icons & Analytics',
       destination: 'None (0 external requests)',
       route: 'mixnet',

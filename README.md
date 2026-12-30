@@ -25,14 +25,14 @@ Rather than building a single-purpose demo page, **KrestGuard** ships a complete
    - **Anti-Correlation Timing Jitter:** optional randomized delay (`220–780 ms`) breaking cross-wallet simultaneous burst correlation.
    - **RFC 5737 Routing Report Serializer:** exports verifiable Markdown & JSON reports with clearnet IPs auto-redacted to `203.0.113.x`.
 
-2. **KrestGuard Local Privacy RPC Proxy (`cli/proxy.mjs`) — For MetaMask, Rabby, Foundry, Hardhat & AI Agents**
-   - Exposes a standard JSON-RPC HTTP endpoint on `http://127.0.0.1:8549` that forwards 100% of requests over Nym with automatic multi-RPC failover.
-   - Continuously audits outbound TCP connections via Node.js `node:diagnostics_channel` (`net.client.socket`) to verify **`0` direct clearnet RPC sockets**.
-   - Includes `GET /health`, `GET /telemetry`, and `POST /kill-switch` (returns HTTP `503` / JSON-RPC `-32099` when engaged).
+2. **Shield Your Existing Wallet Hub + Local Privacy Bridge (`web/src/components/ShieldWalletHub.tsx` + `cli/proxy.mjs`) — For Rabby, MetaMask, OKX, Foundry & AI Agents**
+   - **Don't switch wallets:** Keep your existing seed phrase, assets, and hardware wallet in **Rabby, MetaMask, or OKX Wallet**.
+   - **1-Click Launchers + Zero Manual RPC Typing:** Downloadable Windows (`.bat`) and macOS/Linux (`.command`) launchers start the local Nym bridge (`http://127.0.0.1:8549`), which auto-connects to the web cockpit (`Access-Control-Allow-Private-Network: true`). **EIP-6963** discovers your installed wallets and **EIP-3085 (`wallet_addEthereumChain`)** configures the Nym-protected BNB network in one click.
+   - **Live Wallet-to-Nym Traffic Cockpit & Remote Kill-Switch:** Watch every Rabby/MetaMask/OKX RPC call flow live across the 5-hop Sphinx visualizer, switch BSC Testnet/Mainnet live (`POST /chain`), toggle the Bridge Kill-Switch remotely (`POST /kill-switch` → HTTP `503` `-32099`), and continuously audit `net.client.socket` to verify **`0` direct clearnet RPC sockets**.
 
-3. **KrestGuard Private BNB Wallet & Live Routing Report Studio (`web/`)**
+3. **Zero-Install Browser Sandbox & Live Routing Report Studio (`web/`)**
    - **Strict Browser CSP Boundary (`web/next.config.ts`):** All BSC RPC hosts are physically excluded from HTTP `Content-Security-Policy` `connect-src`. Even if application code had a bug, the browser engine physically blocks clearnet RPC leakage.
-   - **Isolated Local Multi-Wallet Vault:** Generates isolated `Main Vault`, `DeFi / Trading`, and `Stealth Burner` keys in browser `localStorage` (+ burner creation & testnet key import) and signs transactions & **EIP-712 typed data** 100% locally in-browser so no browser wallet extension leaks RPC traffic.
+   - **Isolated Local Multi-Wallet Sandbox + Key Backup/Export:** Instant zero-install browser vault (`Main Vault`, `DeFi / Trading`, `Stealth Burner`) with native `tBNB` + BEP-20 reads/transfers, offline **EIP-712** signing, and **Backup / Export Key** (masked reveal, copy, and JSON vault backup so users can export into Rabby/MetaMask anytime).
    - **Proactive Tunnel Health Monitor:** Polls `smolmix-wasm` state to detect decentralized exit drops (`ExitSilent`) and offers 1-click **Rotate Exit** / **Reconnect Fresh Nym Exit** while remaining fail-closed.
    - **Interactive 4-Part Verifiable Routing Report:** One-click live audit covering Outbound Flow Inventory, Echo IP Comparison, Live CSP/LeakGuard & Kill-Switch Bypass Proofs, and 4 real BNB Chain latency benchmarks — with instant `.md` and `.json` export.
    - **Zero External Asset Leaks:** System typography and inline SVGs bundled locally — zero Google Fonts CDN requests, zero analytics, zero third-party trackers.
@@ -171,7 +171,7 @@ const blockNumber = await client.getBlockNumber(); // 100% routed via Nym, fail-
   - `eth_call` (`USDCMock` BEP-20 `balanceOf + symbol + decimals`): **10,558 ms** via Nym vs. **492 ms** direct
   - `eth_estimateGas`: **2,257 ms** via Nym vs. **267 ms** direct (+1,990 ms)
   - `eth_blockNumber`: **562 ms** via Nym vs. **274 ms** direct (+288 ms)
-- **Local Privacy RPC Proxy E2E (`npm run test:proxy`):** Verified live (Exit IP `157.254.54.45`, `eth_chainId` `0x61`, `eth_blockNumber` `#151491340` in `788 ms`, Kill-Switch `503`, `0` direct RPC bypass sockets) and verified working with **Rabby Wallet** on BSC Testnet.
+- **Local Privacy RPC Proxy E2E (`npm run test:proxy`):** Verified live (Exit IP `138.226.252.50`, `Access-Control-Allow-Private-Network: true`, `eth_chainId` `0x61`, `eth_blockNumber` `#151559877` in `788 ms` via `bsc-testnet-dataseed.bnbchain.org`, Kill-Switch `503` `-32099`, `0` direct RPC bypass sockets) and verified working with **Rabby Wallet** on BSC Testnet.
 
 Full reproducible report: [ROUTING_REPORT.md](./ROUTING_REPORT.md) and [routing-report.json](./routing-report.json).
 

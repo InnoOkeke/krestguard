@@ -12,6 +12,11 @@ interface MixnetVisualizerProps {
   bootMs: number | null;
   routedCount: number;
   blockedCount: number;
+  bridgeOnline?: boolean;
+  bridgeKillSwitch?: boolean;
+  bridgeExitIp?: string | null;
+  bridgeRoutedCount?: number;
+  bridgeBlockedCount?: number;
   onConnect: () => void;
   onReconnectFresh: () => void;
   onToggleKillSwitch: () => void;
@@ -36,11 +41,22 @@ export function MixnetVisualizer({
   bootMs,
   routedCount,
   blockedCount,
+  bridgeOnline = false,
+  bridgeKillSwitch = false,
+  bridgeExitIp = null,
+  bridgeRoutedCount = 0,
+  bridgeBlockedCount = 0,
   onConnect,
   onReconnectFresh,
   onToggleKillSwitch,
 }: MixnetVisualizerProps) {
-  const active = tunnelStatus === 'ready' && !killSwitch;
+  const browserActive = tunnelStatus === 'ready' && !killSwitch;
+  const bridgeActive = bridgeOnline && !bridgeKillSwitch;
+  const active = browserActive || bridgeActive;
+  const anyKillSwitch = killSwitch || (bridgeOnline && bridgeKillSwitch && !browserActive);
+  const displayExitIp = exitIp ?? bridgeExitIp ?? null;
+  const totalRouted = routedCount + bridgeRoutedCount;
+  const totalBlocked = blockedCount + bridgeBlockedCount;
 
   return (
     <section className="apple-card p-5 sm:p-6 animate-fade-up">
@@ -48,7 +64,7 @@ export function MixnetVisualizer({
         <div className="flex items-center gap-3.5">
           <div
             className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border ${
-              killSwitch
+              anyKillSwitch
                 ? 'border-rose-500/40 bg-rose-500/15 text-rose-400'
                 : active
                   ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400 animate-shield-breathe'
@@ -60,26 +76,30 @@ export function MixnetVisualizer({
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
               {active && <path d="m9 12 2 2 4-4" />}
-              {killSwitch && <path d="M15 9l-6 6M9 9l6 6" />}
+              {anyKillSwitch && <path d="M15 9l-6 6M9 9l6 6" />}
             </svg>
           </div>
 
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[15px] font-semibold tracking-[-0.02em] text-zinc-100">
-                {killSwitch
+                {anyKillSwitch
                   ? 'Fail-Closed Kill-Switch Active'
-                  : active
-                    ? 'Nym Mixnet Protected'
-                    : tunnelStatus === 'connecting'
-                      ? 'Bootstrapping 5-Hop Sphinx Tunnel…'
-                      : tunnelStatus === 'error'
-                        ? 'Mixnet Tunnel Error (Fail-Closed)'
-                        : 'Tunnel Idle (Direct RPC Blocked by CSP)'}
+                  : browserActive && bridgeActive
+                    ? 'Browser WASM + Local Wallet Bridge Protected'
+                    : bridgeActive
+                      ? 'Existing Wallet Bridge Protected via Nym'
+                      : browserActive
+                        ? 'Nym Mixnet Protected'
+                        : tunnelStatus === 'connecting'
+                          ? 'Bootstrapping 5-Hop Sphinx Tunnel…'
+                          : tunnelStatus === 'error'
+                            ? 'Mixnet Tunnel Error (Fail-Closed)'
+                            : 'Tunnel Standby (Direct RPC Blocked by CSP)'}
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                  killSwitch
+                  anyKillSwitch
                     ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
                     : active
                       ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
@@ -88,7 +108,7 @@ export function MixnetVisualizer({
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
-                    killSwitch
+                    anyKillSwitch
                       ? 'bg-rose-400'
                       : active
                         ? 'bg-emerald-400'
@@ -97,13 +117,13 @@ export function MixnetVisualizer({
                           : 'bg-zinc-500'
                   }`}
                 />
-                {killSwitch ? 'ALL RPC BLOCKED' : active ? 'FAIL-CLOSED' : tunnelStatus.toUpperCase()}
+                {anyKillSwitch ? 'ALL RPC BLOCKED' : active ? 'FAIL-CLOSED' : tunnelStatus.toUpperCase()}
               </span>
             </div>
             <p className="mt-1 text-xs text-zinc-400">
               {active
-                ? `End-to-end TLS inside smolmix-wasm · Exit IP: ${exitIp ?? 'run Echo IP check'} · Target: ${rpcHost}${bootMs ? ` · Boot ${bootMs}ms` : ''}`
-                : 'Direct browser requests to BSC RPC hosts are omitted from Content-Security-Policy and intercepted by LeakGuard.'}
+                ? `End-to-end TLS inside smolmix-wasm · Exit IP: ${displayExitIp ?? 'run Echo IP check'} · Target: ${rpcHost}${bootMs ? ` · Boot ${bootMs}ms` : ''}`
+                : 'Start the Local Bridge to shield Rabby/MetaMask/OKX, or click Connect Browser Nym for the zero-install sandbox.'}
             </p>
           </div>
         </div>
@@ -124,7 +144,7 @@ export function MixnetVisualizer({
               disabled={tunnelStatus === 'connecting'}
               className="apple-btn-emerald"
             >
-              {tunnelStatus === 'connecting' ? 'Connecting to Nym…' : 'Connect Nym Mixnet'}
+              {tunnelStatus === 'connecting' ? 'Connecting to Nym…' : 'Connect Browser Nym'}
             </button>
           ) : (
             <>
@@ -166,18 +186,19 @@ export function MixnetVisualizer({
                 }`}
               />
             )}
-            {killSwitch && <div className="h-full w-full bg-rose-500/30" />}
+            {anyKillSwitch && <div className="h-full w-full bg-rose-500/30" />}
           </div>
 
           {HOPS.map((hop, idx) => {
             const isMiddleMix = idx >= 2 && idx <= 4;
+            const isClient = hop.id === 'client';
             const isExit = hop.id === 'exit';
             const isRpc = hop.id === 'rpc';
             return (
               <div
                 key={hop.id}
                 className={`relative z-10 flex flex-col items-center rounded-xl border px-3 py-2 text-center transition duration-300 ${
-                  killSwitch && idx > 0
+                  anyKillSwitch && idx > 0
                     ? 'border-rose-500/25 bg-[#120b0e]/95 text-rose-300/70'
                     : active
                       ? isMiddleMix
@@ -189,10 +210,16 @@ export function MixnetVisualizer({
                 }`}
               >
                 <span className="text-[11px] font-semibold tracking-[-0.01em] whitespace-nowrap">
-                  {hop.title}
+                  {isClient && bridgeActive && !browserActive ? 'Wallet + Bridge' : hop.title}
                 </span>
                 <span className="mono-nums mt-0.5 text-[10px] text-zinc-500 whitespace-nowrap">
-                  {isExit && exitIp ? exitIp : isRpc ? rpcHost.split('.')[0] : hop.sub}
+                  {isClient && bridgeActive && !browserActive
+                    ? '127.0.0.1:8549'
+                    : isExit && displayExitIp
+                      ? displayExitIp
+                      : isRpc
+                        ? rpcHost.split('.')[0]
+                        : hop.sub}
                 </span>
               </div>
             );
@@ -205,7 +232,15 @@ export function MixnetVisualizer({
         <div className="apple-inset px-3.5 py-2.5">
           <div className="text-[11px] text-zinc-500">RPC Routing</div>
           <div className="mt-0.5 text-xs font-semibold text-emerald-400">
-            {killSwitch ? 'Blocked (Fail-Closed)' : active ? 'Nym 5-Hop Mixnet' : 'Standby'}
+            {anyKillSwitch
+              ? 'Blocked (Fail-Closed)'
+              : bridgeActive && browserActive
+                ? 'Bridge + Browser Nym'
+                : bridgeActive
+                  ? 'Local Bridge → Nym'
+                  : browserActive
+                    ? 'Nym 5-Hop Mixnet'
+                    : 'Standby'}
           </div>
         </div>
         <div className="apple-inset px-3.5 py-2.5">
@@ -214,11 +249,11 @@ export function MixnetVisualizer({
         </div>
         <div className="apple-inset px-3.5 py-2.5">
           <div className="text-[11px] text-zinc-500">Mixnet Routed Calls</div>
-          <div className="mono-nums mt-0.5 text-xs font-semibold text-zinc-100">{routedCount}</div>
+          <div className="mono-nums mt-0.5 text-xs font-semibold text-zinc-100">{totalRouted}</div>
         </div>
         <div className="apple-inset px-3.5 py-2.5">
           <div className="text-[11px] text-zinc-500">Blocked Leaks / Bypasses</div>
-          <div className="mono-nums mt-0.5 text-xs font-semibold text-emerald-400">{blockedCount}</div>
+          <div className="mono-nums mt-0.5 text-xs font-semibold text-emerald-400">{totalBlocked}</div>
         </div>
       </div>
     </section>

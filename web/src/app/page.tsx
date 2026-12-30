@@ -20,20 +20,30 @@ import {
   type VaultAccount,
 } from '@/lib/krestguardClient';
 import { MixnetVisualizer } from '@/components/MixnetVisualizer';
+import { ShieldWalletHub } from '@/components/ShieldWalletHub';
 import { WalletVault } from '@/components/WalletVault';
 import { RoutingReportPanel } from '@/components/RoutingReportPanel';
 import { InfraShowcase } from '@/components/InfraShowcase';
+import {
+  fetchBridgeHealth,
+  fetchBridgeTelemetry,
+  type BridgeHealth,
+  type BridgeTelemetryResponse,
+} from '@/lib/walletBridge';
 
-type TabKey = 'wallet' | 'report' | 'infra';
+type TabKey = 'shield' | 'wallet' | 'report' | 'infra';
 
 export default function KrestGuardPage() {
-  const [activeTab, setActiveTab] = useState<TabKey>('wallet');
+  const [activeTab, setActiveTab] = useState<TabKey>('shield');
   const [networkKey, setNetworkKey] = useState<NetworkKey>('bscTestnet');
   const [tunnelStatus, setTunnelStatus] = useState<TunnelStatus>('idle');
   const [tunnelError, setTunnelError] = useState<string | null>(null);
   const [bootMs, setBootMs] = useState<number | null>(null);
   const [killSwitch, setKillSwitch] = useState(false);
   const [isTransmitting, setIsTransmitting] = useState(false);
+
+  const [bridgeHealth, setBridgeHealth] = useState<BridgeHealth | null>(null);
+  const [bridgeTelemetry, setBridgeTelemetry] = useState<BridgeTelemetryResponse | null>(null);
 
   const [accounts, setAccounts] = useState<VaultAccount[]>([]);
   const [activeAccountId, setActiveAccountId] = useState<string>('');
@@ -51,6 +61,26 @@ export default function KrestGuardPage() {
   const handleBlocked = useCallback((evt: LeakEvent) => {
     setLeakEvents((prev) => [evt, ...prev].slice(0, 50));
   }, []);
+
+  const refreshBridgeState = useCallback(async () => {
+    const health = await fetchBridgeHealth();
+    setBridgeHealth(health);
+    if (health?.tunnelReady) {
+      const tel = await fetchBridgeTelemetry();
+      setBridgeTelemetry(tel);
+    } else {
+      setBridgeTelemetry(null);
+    }
+  }, []);
+
+  // Poll local KrestGuard Privacy Bridge (127.0.0.1:8549) so Rabby / MetaMask / OKX traffic streams live
+  useEffect(() => {
+    void refreshBridgeState();
+    const timer = window.setInterval(() => {
+      void refreshBridgeState();
+    }, 2_500);
+    return () => window.clearInterval(timer);
+  }, [refreshBridgeState]);
 
   // Install browser LeakGuard + load local isolated multi-wallet vault on mount
   useEffect(() => {
@@ -86,6 +116,7 @@ export default function KrestGuardPage() {
     if (url.searchParams.get('autoconnect') === '1') {
       url.searchParams.delete('autoconnect');
       window.history.replaceState({}, '', url.toString());
+      setActiveTab('wallet');
       void handleConnectTunnel();
     }
   }, [handleConnectTunnel]);
@@ -175,33 +206,34 @@ export default function KrestGuardPage() {
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 pt-8 sm:px-6">
         {/* Hero statement */}
-        <section className="animate-fade-up flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <section className="animate-fade-up flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <h1 className="text-3xl font-semibold tracking-[-0.035em] text-white sm:text-4xl">
-              Hide your IP from every BNB Chain RPC — by construction.
+              Shield your BNB Chain wallet from IP tracking — without switching wallets.
             </h1>
             <p className="mt-2.5 text-sm leading-relaxed text-zinc-400">
-              Normal wallets expose your IP address alongside every wallet balance check, BEP-20 call, and transaction broadcast. <strong className="font-medium text-zinc-200">KrestGuard</strong> routes 100% of BNB Chain RPC traffic through the Nym mixnet with strict browser CSP blocking, multi-wallet anti-correlation jitter, a local RPC proxy for MetaMask &amp; AI agents, and a live verifiable Routing Report.
+              Keep using <strong className="font-medium text-zinc-200">Rabby, MetaMask, OKX Wallet</strong>, or onchain AI agents while <strong className="font-medium text-zinc-200">KrestGuard</strong> routes 100% of BNB Chain RPC traffic through the 5-hop Nym Sphinx mixnet — fail-closed by construction, with a zero-install browser sandbox and live verifiable Routing Report.
             </p>
           </div>
 
           {/* Segmented Apple Tab Control */}
           <nav
             aria-label="Primary Workspace"
-            className="inline-flex self-start rounded-2xl border border-white/[0.08] bg-[#0d0f15]/90 p-1.5 backdrop-blur-xl md:self-end"
+            className="inline-flex flex-wrap self-start rounded-2xl border border-white/[0.08] bg-[#0d0f15]/90 p-1.5 backdrop-blur-xl lg:self-end"
           >
             {(
               [
-                { id: 'wallet', label: 'Private Wallet' },
+                { id: 'shield', label: 'Shield My Wallet' },
+                { id: 'wallet', label: 'Browser Sandbox' },
                 { id: 'report', label: 'Routing Report' },
-                { id: 'infra', label: 'SDK & RPC Proxy' },
+                { id: 'infra', label: 'SDK & Proxy' },
               ] as const
             ).map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`rounded-xl px-4 py-2 text-xs font-semibold tracking-[-0.01em] transition ${
+                className={`rounded-xl px-3.5 py-2 text-xs font-semibold tracking-[-0.01em] transition ${
                   activeTab === tab.id
                     ? 'bg-[#f5f5f7] text-[#050609] shadow-sm'
                     : 'text-zinc-400 hover:text-zinc-100'
@@ -238,12 +270,27 @@ export default function KrestGuardPage() {
           bootMs={bootMs}
           routedCount={routedCount}
           blockedCount={blockedCount}
+          bridgeOnline={Boolean(bridgeHealth?.tunnelReady)}
+          bridgeKillSwitch={Boolean(bridgeHealth?.killSwitch)}
+          bridgeExitIp={bridgeHealth?.mixnetExitIp ?? null}
+          bridgeRoutedCount={bridgeHealth?.routedRequests ?? 0}
+          bridgeBlockedCount={bridgeHealth?.blockedRequests ?? 0}
           onConnect={handleConnectTunnel}
           onReconnectFresh={reconnectFreshTunnel}
           onToggleKillSwitch={handleToggleKillSwitch}
         />
 
         {/* Active View */}
+        {activeTab === 'shield' && (
+          <ShieldWalletHub
+            networkKey={networkKey}
+            bridgeHealth={bridgeHealth}
+            bridgeTelemetry={bridgeTelemetry}
+            onRefreshBridge={refreshBridgeState}
+            onSwitchToSandbox={() => setActiveTab('wallet')}
+          />
+        )}
+
         {activeTab === 'wallet' && (
           <WalletVault
             networkKey={networkKey}

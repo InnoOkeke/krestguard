@@ -81,8 +81,11 @@ export function WalletVault({
   const [eipMemo, setEipMemo] = useState('Private BNB transfer routed through Nym');
   const [eipSig, setEipSig] = useState<{ signature: Hex; summary: string } | null>(null);
 
-  // Import local key modal state
+  // Import & Backup/Export local key drawer state
   const [showImport, setShowImport] = useState(false);
+  const [showBackup, setShowBackup] = useState(false);
+  const [revealKey, setRevealKey] = useState(false);
+  const [copiedKey, setCopiedKey] = useState(false);
   const [importKey, setImportKey] = useState('');
   const [importLabel, setImportLabel] = useState('Testnet Funded Wallet');
   const [copiedAddr, setCopiedAddr] = useState(false);
@@ -319,6 +322,34 @@ export function WalletVault({
     setTimeout(() => setCopiedAddr(false), 1600);
   }
 
+  function copyPrivateKey() {
+    if (!activeAccount || typeof navigator === 'undefined') return;
+    navigator.clipboard?.writeText(activeAccount.privateKey);
+    setCopiedKey(true);
+    setTimeout(() => setCopiedKey(false), 1800);
+  }
+
+  function downloadVaultBackup() {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      warning: 'Keep this file private. Import any privateKey into Rabby or MetaMask to recover your address.',
+      accounts: accounts.map((a) => ({
+        label: a.label,
+        role: a.role,
+        address: a.address,
+        privateKey: a.privateKey,
+      })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `krestguard-sandbox-backup-${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setStatusMsg({ kind: 'ok', text: 'Downloaded local sandbox vault backup JSON.' });
+  }
+
   const activeBal = activeAccount ? balancesByAddr[activeAccount.address.toLowerCase()] : undefined;
 
   return (
@@ -416,12 +447,75 @@ export function WalletVault({
             </button>
             <button
               type="button"
-              onClick={() => setShowImport((v) => !v)}
+              onClick={() => {
+                setShowImport((v) => !v);
+                setShowBackup(false);
+              }}
               className="apple-btn-ghost text-xs"
             >
               Import Key
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowBackup((v) => !v);
+                setShowImport(false);
+                setRevealKey(false);
+              }}
+              className="apple-btn-ghost text-xs"
+            >
+              Backup / Export
+            </button>
           </div>
+
+          {showBackup && activeAccount && (
+            <div className="apple-inset mt-3 space-y-2.5 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-amber-300">
+                  Export {activeAccount.label} (Import into Rabby / MetaMask)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowBackup(false);
+                    setRevealKey(false);
+                  }}
+                  className="text-[11px] text-zinc-400 hover:text-zinc-200"
+                >
+                  Close
+                </button>
+              </div>
+              <p className="text-[11px] leading-relaxed text-zinc-400">
+                Sandbox keys live only in this browser&apos;s localStorage. Export to keep or import into Rabby/MetaMask. Never share your private key or record it on screen.
+              </p>
+              <div className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 font-mono text-[11px] break-all text-zinc-200">
+                {revealKey ? activeAccount.privateKey : '••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••'}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRevealKey((v) => !v)}
+                  className="apple-btn-ghost py-1.5 text-xs"
+                >
+                  {revealKey ? 'Hide Key' : 'Reveal Key'}
+                </button>
+                <button
+                  type="button"
+                  onClick={copyPrivateKey}
+                  className="apple-btn-ghost py-1.5 text-xs"
+                >
+                  {copiedKey ? 'Copied!' : 'Copy Active Key'}
+                </button>
+                <button
+                  type="button"
+                  onClick={downloadVaultBackup}
+                  className="apple-btn-primary py-1.5 text-xs"
+                >
+                  Download Backup JSON
+                </button>
+              </div>
+            </div>
+          )}
 
           {showImport && (
             <div className="apple-inset mt-3 space-y-2.5 p-3.5">

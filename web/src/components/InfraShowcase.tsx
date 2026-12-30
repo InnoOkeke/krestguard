@@ -8,19 +8,23 @@ import { setupMixTunnel, mixFetch } from '@nymproject/mix-fetch';
 import { createKrestGuardTransport, installLeakGuard } from '@krestguard/transport';
 
 // 1. Fail-closed browser leak guard
-installLeakGuard({ routedHosts: ['bsc-testnet-rpc.publicnode.com'], failClosed: true });
+installLeakGuard({
+  routedHosts: ['bsc-testnet-dataseed.bnbchain.org', 'bsc-testnet-rpc.publicnode.com'],
+  failClosed: true,
+});
 
 // 2. Bootstrap Nym 5-hop Sphinx mixnet
 await setupMixTunnel();
 
-// 3. Drop-in viem client — zero clearnet fallback
+// 3. Drop-in viem client — Nym-only multi-RPC failover, zero clearnet fallback
 const client = createPublicClient({
   chain: bscTestnet,
   transport: createKrestGuardTransport({
-    rpcUrl: 'https://bsc-testnet-rpc.publicnode.com',
+    rpcUrl: 'https://bsc-testnet-dataseed.bnbchain.org',
+    fallbackRpcUrls: ['https://bsc-testnet-rpc.publicnode.com', 'https://bsc-testnet.drpc.org'],
     mixFetchFn: mixFetch,
     isTunnelReady: () => true,
-    getJitterRangeMs: () => [200, 750],
+    getJitterRangeMs: () => [220, 780],
   }),
 });
 

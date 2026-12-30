@@ -53,7 +53,18 @@ async function main() {
     const health = await waitForProxyReady();
     assert.equal(health.ok, true, 'Proxy health should be ok');
     assert.equal(health.directRpcBypassSockets, 0, 'Expected 0 direct RPC bypass sockets');
+    assert.equal(health.chainId, 97, 'Expected initial BSC Testnet chainId 97');
     console.log(`  ✔ Proxy healthy | Exit IP: ${health.mixnetExitIp}`);
+
+    // 0. Verify Chrome Private Network Access (PNA) preflight CORS header for https://krestguard.vercel.app
+    const optRes = await fetch(`${BASE_URL}/health`, { method: 'OPTIONS' });
+    assert.equal(optRes.status, 204);
+    assert.equal(
+      optRes.headers.get('access-control-allow-private-network'),
+      'true',
+      'Expected Access-Control-Allow-Private-Network: true for HTTPS -> localhost bridge calls',
+    );
+    console.log('  ✔ PNA CORS preflight header verified (Access-Control-Allow-Private-Network: true)');
 
     // 1. Standard JSON-RPC eth_chainId via local proxy -> Nym -> BSC Testnet
     const chainRes = await fetch(BASE_URL, {
