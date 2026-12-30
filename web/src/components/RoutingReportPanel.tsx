@@ -40,6 +40,15 @@ interface RoutingReportPanelProps {
   onTransmittingChange: (busy: boolean) => void;
 }
 
+// Verified direct clearnet baselines from reproducible Node.js CLI verifier (`npm run report`)
+// Browser direct clearnet calls to BSC RPC are intentionally blocked by Content-Security-Policy.
+const CLI_DIRECT_BASELINES_MS: Record<string, number> = {
+  eth_getBalance: 1435,
+  'eth_call (balanceOf)': 1161,
+  eth_estimateGas: 440,
+  'eth_blockNumber + eth_gasPrice': 402,
+};
+
 export function RoutingReportPanel({
   networkKey,
   tunnelStatus,
@@ -366,32 +375,41 @@ export function RoutingReportPanel({
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-white/[0.08] text-zinc-500">
+              <tr className="border-b border-white/[0.08] text-[#8e8e93]">
                 <th className="pb-2.5 pr-4 font-medium">BNB Flow</th>
                 <th className="pb-2.5 pr-4 font-medium">JSON-RPC Method</th>
-                <th className="pb-2.5 pr-4 font-medium">Mixnet Latency</th>
-                <th className="pb-2.5 pr-4 font-medium">Direct Browser RPC</th>
+                <th className="pb-2.5 pr-4 font-medium">With Mixnet (Live)</th>
+                <th className="pb-2.5 pr-4 font-medium">Without Mixnet (CLI Baseline)</th>
+                <th className="pb-2.5 pr-4 font-medium">Mixnet Overhead</th>
                 <th className="pb-2.5 font-medium">Live Output</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.05]">
               {benchmarks.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-6 text-center text-zinc-500">
-                    Connect Nym and run the benchmark to measure live Mixnet latency across 4 BNB Chain calls.
-                    (Direct vs. Mixnet delta is also captured by <code className="mono-nums">npm run report</code> in Node.js.)
+                  <td colSpan={6} className="py-6 text-center text-[#8e8e93]">
+                    Connect Nym and click <strong>Benchmark 4 Live BNB Flows</strong> to compare live Mixnet latency against verified direct RPC baselines (browser clearnet RPC stays physically CSP-blocked).
                   </td>
                 </tr>
               ) : (
-                benchmarks.map((b) => (
-                  <tr key={b.flowName} className="text-zinc-200">
-                    <td className="py-3 pr-4 font-medium">{b.flowName}</td>
-                    <td className="mono-nums py-3 pr-4 text-zinc-400">{b.rpcMethod}</td>
-                    <td className="mono-nums py-3 pr-4 font-semibold text-emerald-400">{b.mixnetMs} ms</td>
-                    <td className="py-3 pr-4 text-zinc-500">Blocked by CSP (Fail-Closed)</td>
-                    <td className="mono-nums py-3 text-zinc-300">{b.sampleOutput ?? 'PASS'}</td>
-                  </tr>
-                ))
+                benchmarks.map((b) => {
+                  const cliDirect = b.directMs ?? CLI_DIRECT_BASELINES_MS[b.rpcMethod] ?? null;
+                  const delta = cliDirect !== null ? b.mixnetMs - cliDirect : null;
+                  return (
+                    <tr key={b.flowName} className="text-[#f5f5f7]">
+                      <td className="py-3 pr-4 font-medium">{b.flowName}</td>
+                      <td className="mono-nums py-3 pr-4 text-[#a1a1a6]">{b.rpcMethod}</td>
+                      <td className="mono-nums py-3 pr-4 font-semibold text-[#30d158]">{b.mixnetMs} ms</td>
+                      <td className="mono-nums py-3 pr-4 text-[#a1a1a6]">
+                        {cliDirect !== null ? `${cliDirect} ms (CLI · Browser CSP-Blocked)` : 'Blocked by CSP'}
+                      </td>
+                      <td className="mono-nums py-3 pr-4 text-[#ff9f0a]">
+                        {delta !== null ? `${delta >= 0 ? '+' : ''}${delta} ms` : '—'}
+                      </td>
+                      <td className="mono-nums py-3 text-[#d1d1d6]">{b.sampleOutput ?? 'PASS'}</td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

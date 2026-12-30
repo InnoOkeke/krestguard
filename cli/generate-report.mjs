@@ -35,7 +35,7 @@ import { mnemonicToAccount, privateKeyToAccount } from 'viem/accounts';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
 
-const BSC_TESTNET_RPC = process.env.KRESTGUARD_RPC_URL || 'https://bsc-testnet-rpc.publicnode.com';
+const BSC_TESTNET_RPC = process.env.KRESTGUARD_RPC_URL || 'https://bsc-testnet-dataseed.bnbchain.org';
 const RPC_HOST = new URL(BSC_TESTNET_RPC).hostname.toLowerCase();
 const USDC_MOCK_ADDRESS = '0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc';
 const SAMPLE_ADDRESS = '0x6c8c3fc2717ce887b41e85141b7acd7e0a197946';

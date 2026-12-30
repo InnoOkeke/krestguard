@@ -30,9 +30,10 @@ Rather than building a single-purpose demo page, **KrestGuard** ships a complete
    - **1-Click Launchers + Zero Manual RPC Typing:** Downloadable Windows (`.bat`) and macOS/Linux (`.command`) launchers start the local Nym bridge (`http://127.0.0.1:8549`), which auto-connects to the web cockpit (`Access-Control-Allow-Private-Network: true`). **EIP-6963** discovers your installed wallets and **EIP-3085 (`wallet_addEthereumChain`)** configures the Nym-protected BNB network in one click.
    - **Live Wallet-to-Nym Traffic Cockpit & Remote Kill-Switch:** Watch every Rabby/MetaMask/OKX RPC call flow live across the 5-hop Sphinx visualizer, switch BSC Testnet/Mainnet live (`POST /chain`), toggle the Bridge Kill-Switch remotely (`POST /kill-switch` → HTTP `503` `-32099`), and continuously audit `net.client.socket` to verify **`0` direct clearnet RPC sockets**.
 
-3. **Zero-Install Browser Sandbox & Live Routing Report Studio (`web/`)**
+3. **WebAuthn Passkey BNB Wallet & Live Routing Report Studio (`web/`)**
+   - **Biometric Passkey Onboarding (Zero Auth Servers):** Create or restore a standard **12-word BIP-39 HD BNB wallet** encrypted locally at rest with **AES-256-GCM** behind **FaceID, TouchID, or Windows Hello** (WebAuthn PRF hardware key derivation + PBKDF2 310k-iteration pairing fallback). Plaintext keys never touch `localStorage`, locking zeroes RAM immediately, and revealing the 12-word phrase requires biometric re-verification.
    - **Strict Browser CSP Boundary (`web/next.config.ts`):** All BSC RPC hosts are physically excluded from HTTP `Content-Security-Policy` `connect-src`. Even if application code had a bug, the browser engine physically blocks clearnet RPC leakage.
-   - **Isolated Local Multi-Wallet Sandbox + Key Backup/Export:** Instant zero-install browser vault (`Main Vault`, `DeFi / Trading`, `Stealth Burner`) with native `tBNB` + BEP-20 reads/transfers, offline **EIP-712** signing, and **Backup / Export Key** (masked reveal, copy, and JSON vault backup so users can export into Rabby/MetaMask anytime).
+   - **Full BNB Chain Operations:** Native `tBNB` + BEP-20 reads/transfers, gas estimation, deterministic HD burner derivation, anti-correlation timing jitter, and offline **EIP-712** typed-data signing — all routed strictly over Nym.
    - **Proactive Tunnel Health Monitor:** Polls `smolmix-wasm` state to detect decentralized exit drops (`ExitSilent`) and offers 1-click **Rotate Exit** / **Reconnect Fresh Nym Exit** while remaining fail-closed.
    - **Interactive 4-Part Verifiable Routing Report:** One-click live audit covering Outbound Flow Inventory, Echo IP Comparison, Live CSP/LeakGuard & Kill-Switch Bypass Proofs, and 4 real BNB Chain latency benchmarks — with instant `.md` and `.json` export.
    - **Zero External Asset Leaks:** System typography and inline SVGs bundled locally — zero Google Fonts CDN requests, zero analytics, zero third-party trackers.
@@ -161,16 +162,16 @@ const blockNumber = await client.getBlockNumber(); // 100% routed via Nym, fail-
 ## Verified Live Routing Report Evidence (BSC Testnet, Chain ID 97)
 
 - **Echo IP Proof (`https://api.ipify.org`):**
-  - CLI Node.js Verifier: Mixnet Exit IP `131.123.42.67` vs. redacted Clearnet IP `203.0.113.151` (**PASS — IPs Differ**)
+  - CLI Node.js Verifier (`bsc-testnet-dataseed.bnbchain.org`): Mixnet Exit IP `176.124.32.187` vs. redacted Clearnet IP `203.0.113.151` (**PASS — IPs Differ**)
   - Live Browser Production App (`krestguard.vercel.app`): Mixnet Exit IP `89.36.161.171` vs. redacted Clearnet IP `203.0.113.151` (**PASS — IPs Differ**)
 - **Browser Network Boundary Verification (`https://krestguard.vercel.app`):** HTTP `200`, `Content-Security-Policy` active, all BSC RPC hosts physically excluded from `connect-src`.
-- **Node.js Socket Audit (`net.client.socket`):** **`0` direct TCP sockets** opened to BSC RPC hosts across all mixnet RPC flows (**PASS**).
+- **Node.js Socket Audit (`net.client.socket`):** **`0` direct TCP sockets** opened to `bsc-testnet-dataseed.bnbchain.org` across all mixnet RPC flows (**PASS**).
 - **Fail-Closed Bypass & Kill-Switch Proofs:** Both direct `window.fetch` (blocked by CSP + `LeakGuard`) and transport Kill-Switch (`KRESTGUARD_FAIL_CLOSED` / Proxy HTTP `503` `-32099`) hard-block with zero clearnet fallback (**PASS**).
-- **4 Real BNB Chain Testnet Flows Benchmarked (CLI Verifier):**
-  - `eth_getBalance`: **896 ms** via Nym vs. **460 ms** direct (+436 ms)
-  - `eth_call` (`USDCMock` BEP-20 `balanceOf + symbol + decimals`): **10,558 ms** via Nym vs. **492 ms** direct
-  - `eth_estimateGas`: **2,257 ms** via Nym vs. **267 ms** direct (+1,990 ms)
-  - `eth_blockNumber`: **562 ms** via Nym vs. **274 ms** direct (+288 ms)
+- **4 Real BNB Chain Testnet Flows Benchmarked (`bsc-testnet-dataseed.bnbchain.org`):**
+  - `eth_getBalance`: **815 ms** via Nym vs. **1,435 ms** direct
+  - `eth_call` (`USDCMock` BEP-20 `balanceOf + symbol + decimals`): **2,820 ms** via Nym vs. **1,161 ms** direct (+1,659 ms)
+  - `eth_estimateGas`: **1,082 ms** via Nym vs. **440 ms** direct (+642 ms)
+  - `eth_blockNumber`: **669 ms** via Nym vs. **402 ms** direct (+267 ms)
 - **Local Privacy RPC Proxy E2E (`npm run test:proxy`):** Verified live (Exit IP `138.226.252.50`, `Access-Control-Allow-Private-Network: true`, `eth_chainId` `0x61`, `eth_blockNumber` `#151559877` in `788 ms` via `bsc-testnet-dataseed.bnbchain.org`, Kill-Switch `503` `-32099`, `0` direct RPC bypass sockets) and verified working with **Rabby Wallet** on BSC Testnet.
 
 Full reproducible report: [ROUTING_REPORT.md](./ROUTING_REPORT.md) and [routing-report.json](./routing-report.json).

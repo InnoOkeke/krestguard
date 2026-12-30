@@ -23,7 +23,7 @@ interface ShieldWalletHubProps {
   bridgeHealth: BridgeHealth | null;
   bridgeTelemetry: BridgeTelemetryResponse | null;
   onRefreshBridge: () => Promise<void>;
-  onSwitchToSandbox: () => void;
+  onSwitchToPasskey: () => void;
 }
 
 function shortAddr(addr: string) {
@@ -44,7 +44,7 @@ export function ShieldWalletHub({
   bridgeHealth,
   bridgeTelemetry,
   onRefreshBridge,
-  onSwitchToSandbox,
+  onSwitchToPasskey,
 }: ShieldWalletHubProps) {
   const net = BNB_NETWORKS[networkKey];
   const bridgeOnline = Boolean(bridgeHealth?.tunnelReady);
@@ -325,14 +325,14 @@ export function ShieldWalletHub({
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-zinc-500">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11.5px] text-[#8e8e93]">
                 <span>This page auto-detects your local bridge as soon as it starts.</span>
                 <button
                   type="button"
-                  onClick={onSwitchToSandbox}
-                  className="font-medium text-emerald-400 hover:underline"
+                  onClick={onSwitchToPasskey}
+                  className="font-semibold text-[#0a84ff] hover:underline"
                 >
-                  No download right now? Try Zero-Install Browser Sandbox →
+                  No download right now? Create a Passkey Wallet →
                 </button>
               </div>
             </div>
@@ -453,15 +453,15 @@ export function ShieldWalletHub({
             <div className="apple-inset mt-4 p-4 text-xs text-zinc-400">
               <div className="font-semibold text-zinc-200">No browser wallet extension detected in this browser.</div>
               <p className="mt-1 leading-relaxed">
-                Install <strong>Rabby</strong>, <strong>MetaMask</strong>, or <strong>OKX Wallet</strong> to shield your existing wallet in one click — or use the built-in{' '}
+                Install <strong>Rabby</strong>, <strong>MetaMask</strong>, or <strong>OKX Wallet</strong> to shield your existing wallet in one click — or open the biometric{' '}
                 <button
                   type="button"
-                  onClick={onSwitchToSandbox}
-                  className="font-semibold text-emerald-400 hover:underline"
+                  onClick={onSwitchToPasskey}
+                  className="font-semibold text-[#0a84ff] hover:underline"
                 >
-                  Browser Sandbox
+                  Passkey Wallet
                 </button>{' '}
-                to test KrestGuard right now without extensions.
+                to test KrestGuard right now with FaceID / TouchID / Windows Hello.
               </p>
             </div>
           )}

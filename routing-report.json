@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-30T12:13:58.607Z",
+  "generatedAt": "2026-12-30T21:46:43.115Z",
   "environment": "node",
   "appName": "KrestGuard",
   "chainName": "BNB Smart Chain Testnet",
   "chainId": 97,
-  "rpcEndpoint": "https://bsc-testnet-rpc.publicnode.com",
+  "rpcEndpoint": "https://bsc-testnet-dataseed.bnbchain.org",
   "outboundFlows": [
     {
       "flow": "BNB Chain JSON-RPC (Balances, BEP-20, Gas, Raw Tx Broadcast)",
-      "destination": "https://bsc-testnet-rpc.publicnode.com",
+      "destination": "https://bsc-testnet-dataseed.bnbchain.org",
       "route": "mixnet",
       "purpose": "All wallet queries and signed transaction broadcasts routed over 5-hop Nym Sphinx mixnet"
     },
@@ -34,34 +34,34 @@
     },
     {
       "flow": "Direct Clearnet Baseline (Audit Harness Only)",
-      "destination": "https://api.ipify.org & https://bsc-testnet-rpc.publicnode.com",
+      "destination": "https://api.ipify.org & https://bsc-testnet-dataseed.bnbchain.org",
       "route": "clearnet",
       "purpose": "Explicitly triggered only inside the Routing Report verifier to measure clearnet vs. mixnet delta",
       "exceptionReason": "Required by Nym Routing Report spec for IP & latency comparison; omitted from normal wallet CSP"
     }
   ],
   "ipComparison": {
-    "testedAt": "2026-12-30T12:13:58.607Z",
+    "testedAt": "2026-12-30T21:46:43.115Z",
     "echoService": "https://api.ipify.org",
-    "mixnetIp": "131.123.42.67",
+    "mixnetIp": "176.124.32.187",
     "directIpRedacted": "203.0.113.151 (redacted)",
     "ipsDiffer": true,
-    "mixnetLatencyMs": 10378,
-    "directLatencyMs": 566
+    "mixnetLatencyMs": 9783,
+    "directLatencyMs": 560
   },
   "bypassChecks": [
     {
-      "testedAt": "2026-12-30T12:13:58.608Z",
+      "testedAt": "2026-12-30T21:46:43.116Z",
       "mechanism": "Node.js net.client.socket diagnostics channel",
-      "attemptedTarget": "bsc-testnet-rpc.publicnode.com",
+      "attemptedTarget": "bsc-testnet-dataseed.bnbchain.org",
       "blocked": true,
-      "observedError": "0 direct TCP sockets opened to bsc-testnet-rpc.publicnode.com across all mixnet RPC flows",
+      "observedError": "0 direct TCP sockets opened to bsc-testnet-dataseed.bnbchain.org across all mixnet RPC flows",
       "directSocketsDuringMixnet": 0
     },
     {
-      "testedAt": "2026-12-30T12:13:58.608Z",
+      "testedAt": "2026-12-30T21:46:43.116Z",
       "mechanism": "KrestGuard Transport Fail-Closed Kill-Switch",
-      "attemptedTarget": "https://bsc-testnet-rpc.publicnode.com (eth_blockNumber)",
+      "attemptedTarget": "https://bsc-testnet-dataseed.bnbchain.org (eth_blockNumber)",
       "blocked": true,
       "observedError": "An unknown RPC error occurred.\n\nDetails: KRESTGUARD_FAIL_CLOSED: Kill-switch active — blocked eth_blockNumber (zero clearnet fallback)\nVersion: viem@2.58.16"
     }
@@ -70,38 +70,38 @@
     {
       "flowName": "Native tBNB Balance Check",
       "rpcMethod": "eth_getBalance",
-      "mixnetMs": 896,
-      "directMs": 460,
-      "overheadMs": 436,
+      "mixnetMs": 815,
+      "directMs": 1435,
+      "overheadMs": -620,
       "ok": true,
-      "sampleOutput": "0.0391 tBNB"
+      "sampleOutput": "0.0291 tBNB"
     },
     {
       "flowName": "BEP-20 Token Read (USDCMock)",
       "rpcMethod": "eth_call (balanceOf+symbol+decimals)",
-      "mixnetMs": 10558,
-      "directMs": 492,
-      "overheadMs": 10066,
+      "mixnetMs": 2820,
+      "directMs": 1161,
+      "overheadMs": 1659,
       "ok": true,
       "sampleOutput": "0 USDCMock"
     },
     {
       "flowName": "Gas Estimation (tBNB Transfer)",
       "rpcMethod": "eth_estimateGas",
-      "mixnetMs": 2257,
-      "directMs": 267,
-      "overheadMs": 1990,
+      "mixnetMs": 1082,
+      "directMs": 440,
+      "overheadMs": 642,
       "ok": true,
       "sampleOutput": "21000 gas"
     },
     {
       "flowName": "Chain Head Query",
       "rpcMethod": "eth_blockNumber",
-      "mixnetMs": 562,
-      "directMs": 274,
-      "overheadMs": 288,
+      "mixnetMs": 669,
+      "directMs": 402,
+      "overheadMs": 267,
       "ok": true,
-      "sampleOutput": "block #151491345"
+      "sampleOutput": "block #151567563"
     }
   ],
   "liveTxProof": null,
