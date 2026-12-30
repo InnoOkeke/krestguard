@@ -52,6 +52,7 @@ export function ShieldWalletHub({
 
   const [wallets, setWallets] = useState<DiscoveredWallet[]>([]);
   const [selectedWalletId, setSelectedWalletId] = useState<string>('');
+  const [scanTick, setScanTick] = useState(0);
   const [connectedAddr, setConnectedAddr] = useState<Address | null>(null);
   const [connectedChainId, setConnectedChainId] = useState<number | null>(null);
   const [walletBalance, setWalletBalance] = useState<string | null>(null);
@@ -77,7 +78,7 @@ export function ShieldWalletHub({
       });
     });
     return unsub;
-  }, []);
+  }, [scanTick]);
 
   const selectedWallet = wallets.find((w) => w.id === selectedWalletId) ?? wallets[0] ?? null;
 
@@ -127,11 +128,18 @@ export function ShieldWalletHub({
 
   async function handleAddNetwork() {
     if (!selectedWallet) return;
+    if (!bridgeOnline) {
+      setFeedback({
+        kind: 'warn',
+        text: 'Start the Local Privacy Bridge in Step 1 first — Rabby/MetaMask checks http://127.0.0.1:8549 live before accepting the new RPC network.',
+      });
+      return;
+    }
     setBusyAction('add');
     setFeedback(null);
     try {
       // Ensure bridge matches selected BNB chain before wallet probes it
-      if (bridgeOnline && bridgeHealth?.chain !== networkKey) {
+      if (bridgeHealth?.chain !== networkKey) {
         await setBridgeActiveChain(networkKey);
         await onRefreshBridge();
       }
@@ -383,16 +391,23 @@ export function ShieldWalletHub({
         <div className="apple-card p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-indigo-400">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#0a84ff]">
                 Step 2 · Zero Manual RPC Typing
               </div>
               <h2 className="mt-1 text-lg font-semibold tracking-[-0.025em] text-white">
                 Shield Your Installed Browser Wallet
               </h2>
-              <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-                KrestGuard detects installed wallets via <strong className="text-zinc-200">EIP-6963</strong> and configures your Nym-protected BNB Chain RPC in one click via <code className="mono-nums text-zinc-300">wallet_addEthereumChain</code>.
+              <p className="mt-1 text-xs leading-relaxed text-[#a1a1a6]">
+                KrestGuard detects installed wallets via <strong className="text-[#f5f5f7]">EIP-6963</strong> and configures your Nym-protected BNB Chain RPC in one click via <code className="mono-nums text-[#d1d1d6]">wallet_addEthereumChain</code>.
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => setScanTick((n) => n + 1)}
+              className="apple-btn-ghost min-h-[34px] px-3 py-1 text-xs"
+            >
+              Rescan Wallets
+            </button>
           </div>
 
           {wallets.length > 0 ? (
@@ -406,17 +421,17 @@ export function ShieldWalletHub({
                       key={w.id}
                       type="button"
                       onClick={() => setSelectedWalletId(w.id)}
-                      className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium transition ${
+                      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-medium transition ${
                         active
-                          ? 'border-emerald-500/45 bg-emerald-500/12 text-white'
-                          : 'border-white/[0.08] bg-white/[0.03] text-zinc-300 hover:border-white/15 hover:bg-white/[0.06]'
+                          ? 'border-[#30d158]/50 bg-[#30d158]/15 text-white'
+                          : 'border-white/[0.09] bg-white/[0.04] text-[#d1d1d6] hover:border-white/20 hover:bg-white/[0.08]'
                       }`}
                     >
                       {w.icon ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={w.icon} alt="" className="h-4 w-4 rounded" />
                       ) : (
-                        <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                        <span className="h-2 w-2 rounded-full bg-[#30d158]" />
                       )}
                       {w.name}
                     </button>
@@ -427,33 +442,33 @@ export function ShieldWalletHub({
               <div className="flex flex-wrap gap-2.5">
                 <button
                   type="button"
+                  onClick={handleConnectWallet}
+                  disabled={!selectedWallet || busyAction !== null}
+                  className="apple-btn-primary"
+                >
+                  {busyAction === 'connect'
+                    ? 'Waiting for Wallet Popup…'
+                    : connectedAddr
+                      ? `Connected: ${shortAddr(connectedAddr)}`
+                      : `Connect ${selectedWallet?.name ?? 'Wallet'}`}
+                </button>
+                <button
+                  type="button"
                   onClick={handleAddNetwork}
                   disabled={!selectedWallet || busyAction !== null}
                   className="apple-btn-emerald"
                 >
                   {busyAction === 'add'
                     ? 'Opening Wallet…'
-                    : `Add Nym ${net.shortName} to ${selectedWallet?.name ?? 'Wallet'}`}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConnectWallet}
-                  disabled={!selectedWallet || busyAction !== null}
-                  className="apple-btn-ghost"
-                >
-                  {busyAction === 'connect'
-                    ? 'Connecting…'
-                    : connectedAddr
-                      ? `Connected: ${shortAddr(connectedAddr)}`
-                      : `Connect ${selectedWallet?.name ?? 'Wallet'} & Verify`}
+                    : `Add Nym ${net.shortName} RPC`}
                 </button>
               </div>
             </div>
           ) : (
-            <div className="apple-inset mt-4 p-4 text-xs text-zinc-400">
-              <div className="font-semibold text-zinc-200">No browser wallet extension detected in this browser.</div>
+            <div className="apple-inset mt-4 p-4 text-xs text-[#a1a1a6]">
+              <div className="font-semibold text-[#f5f5f7]">No browser wallet extension detected yet.</div>
               <p className="mt-1 leading-relaxed">
-                Install <strong>Rabby</strong>, <strong>MetaMask</strong>, or <strong>OKX Wallet</strong> to shield your existing wallet in one click — or open the biometric{' '}
+                If Rabby, MetaMask, or OKX is installed, unlock it and click <strong>Rescan Wallets</strong> above — or open the biometric{' '}
                 <button
                   type="button"
                   onClick={onSwitchToPasskey}
@@ -461,8 +476,23 @@ export function ShieldWalletHub({
                 >
                   Passkey Wallet
                 </button>{' '}
-                to test KrestGuard right now with FaceID / TouchID / Windows Hello.
+                to use KrestGuard right now with FaceID / TouchID / Windows Hello.
               </p>
+            </div>
+          )}
+
+          {/* Immediate inline feedback right inside Step 2 so user never misses an error or confirmation */}
+          {feedback && (
+            <div
+              className={`mt-4 rounded-2xl border px-4 py-3 text-xs ${
+                feedback.kind === 'ok'
+                  ? 'border-[#30d158]/35 bg-[#30d158]/10 text-[#d1fae5]'
+                  : feedback.kind === 'warn'
+                    ? 'border-[#ff9f0a]/35 bg-[#ff9f0a]/10 text-[#ffd60a]'
+                    : 'border-[#ff453a]/35 bg-[#ff453a]/10 text-[#ff6961]'
+              }`}
+            >
+              {feedback.text}
             </div>
           )}
 

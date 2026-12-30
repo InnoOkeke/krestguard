@@ -1,55 +1,78 @@
 @echo off
-title KrestGuard Local Privacy Bridge (Nym Mixnet -> BNB Chain)
+setlocal
+title KrestGuard Local Privacy Bridge
+
 echo.
-echo  ================================================================
-echo   KrestGuard Local Privacy Bridge (Nym 5-Hop Mixnet -> BNB Chain)
-echo   Shields Rabby, MetaMask, OKX, Foundry & AI Agents automatically
-echo  ================================================================
+echo ================================================================
+echo  KrestGuard Local Privacy Bridge - Nym Mixnet to BNB Chain
+echo  Shields Rabby, MetaMask, OKX, Foundry and AI Agents
+echo ================================================================
 echo.
 
 where node >nul 2>nul
-if %errorlevel% neq 0 (
-  echo [!] Node.js 22+ is required to run the KrestGuard Privacy Bridge.
-  echo     Download it from https://nodejs.org and double-click this file again.
-  echo.
-  pause
-  exit /b 1
-)
+if errorlevel 1 goto no_node
 
+set "SCRIPT_DIR=%~dp0"
+if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
 set "KG_DIR=%USERPROFILE%\.krestguard\krestguard"
 
-if exist "%~dp0cli\proxy.mjs" (
-  set "KG_DIR=%~dp0"
-) else if not exist "%KG_DIR%\cli\proxy.mjs" (
-  echo [*] First-time setup: downloading KrestGuard Bridge to %KG_DIR%...
-  where git >nul 2>nul
-  if %errorlevel% neq 0 (
-    echo [!] Git is required for first-time download: https://git-scm.com/downloads
-    pause
-    exit /b 1
-  )
-  mkdir "%USERPROFILE%\.krestguard" 2>nul
-  git clone --depth 1 https://github.com/InnoOkeke/krestguard.git "%KG_DIR%"
-  if %errorlevel% neq 0 (
-    echo [!] Failed to download KrestGuard repository.
-    pause
-    exit /b 1
-  )
-)
+if exist "%SCRIPT_DIR%\cli\proxy.mjs" set "KG_DIR=%SCRIPT_DIR%"
+if exist "%KG_DIR%\cli\proxy.mjs" goto update_repo
 
-if not exist "%KG_DIR%\cli\node_modules\@nymproject\mix-fetch" (
-  echo [*] Installing Nym mix-fetch SDK (one-time)...
-  call npm --prefix "%KG_DIR%\cli" install --no-audit --no-fund
-  if %errorlevel% neq 0 (
-    echo [!] Dependency install failed.
-    pause
-    exit /b 1
-  )
-)
+echo [*] First-time setup: downloading KrestGuard Bridge to "%KG_DIR%"...
+where git >nul 2>nul
+if errorlevel 1 goto no_git
 
-echo [*] Starting KrestGuard Privacy Bridge on http://127.0.0.1:8549 ...
-echo     Keep this window open while using Rabby, MetaMask, or OKX Wallet.
-echo     Open https://krestguard.vercel.app to click "Add Private BNB Network".
+if not exist "%USERPROFILE%\.krestguard" mkdir "%USERPROFILE%\.krestguard"
+git clone --depth 1 https://github.com/InnoOkeke/krestguard.git "%KG_DIR%"
+if errorlevel 1 goto clone_failed
+goto check_deps
+
+:update_repo
+where git >nul 2>nul
+if errorlevel 1 goto check_deps
+git -C "%KG_DIR%" pull --ff-only >nul 2>nul
+
+:check_deps
+if exist "%KG_DIR%\cli\node_modules\@nymproject\mix-fetch\package.json" goto start_bridge
+
+echo [*] Installing Nym mix-fetch SDK - one-time setup...
+pushd "%KG_DIR%\cli"
+call npm install --no-audit --no-fund
+set "NPM_ERR=%errorlevel%"
+popd
+if not "%NPM_ERR%"=="0" goto npm_failed
+
+:start_bridge
+echo.
+echo [*] Starting KrestGuard Privacy Bridge on http://127.0.0.1:8549
+echo     Keep this window open while using Rabby, MetaMask, or OKX.
+echo     Open https://krestguard.vercel.app - it will auto-detect the bridge.
 echo.
 node "%KG_DIR%\cli\proxy.mjs"
+echo.
+echo [!] KrestGuard Privacy Bridge stopped.
+goto end_pause
+
+:no_node
+echo [!] Node.js 22+ is required to run KrestGuard Privacy Bridge.
+echo     Install it from https://nodejs.org then double-click this file again.
+goto end_pause
+
+:no_git
+echo [!] Git is required for first-time setup.
+echo     Install it from https://git-scm.com/downloads then double-click again.
+goto end_pause
+
+:clone_failed
+echo [!] Could not download KrestGuard from GitHub. Check your internet connection.
+goto end_pause
+
+:npm_failed
+echo [!] Failed to install @nymproject/mix-fetch dependencies.
+goto end_pause
+
+:end_pause
+echo.
 pause
+endlocal

@@ -87,16 +87,24 @@ function inferLegacyWalletName(eth: Eip1193Provider): { name: string; rdns: stri
 
 /**
  * Discovers installed EVM browser wallets (Rabby, MetaMask, OKX, Trust, Coinbase)
- * using EIP-6963 with clean fallback to window.ethereum.
+ * using EIP-6963 plus window.ethereum.providers / window.ethereum / window.okxwallet fallbacks.
  */
 export function subscribeInjectedWallets(onChange: (wallets: DiscoveredWallet[]) => void): () => void {
   if (typeof window === 'undefined') return () => {};
 
   const map = new Map<string, DiscoveredWallet>();
+  const seenProviders = new Set<Eip1193Provider>();
 
   const emit = () => {
     const list = Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
     onChange(list);
+  };
+
+  const addWallet = (wallet: DiscoveredWallet) => {
+    if (!wallet.provider || typeof wallet.provider.request !== 'function') return;
+    if (seenProviders.has(wallet.provider)) return;
+    seenProviders.add(wallet.provider);
+    map.set(wallet.id, wallet);
   };
 
   const onAnnounce = (ev: Event) => {
@@ -104,47 +112,72 @@ export function subscribeInjectedWallets(onChange: (wallets: DiscoveredWallet[])
     const info = customEv.detail?.info;
     const provider = customEv.detail?.provider;
     if (!info || !provider) return;
-    const key = info.rdns || info.uuid;
-    map.set(key, {
+    const key = info.rdns || info.uuid || info.name;
+    addWallet({
       id: key,
       name: info.name,
-      rdns: info.rdns,
+      rdns: info.rdns || key,
       icon: info.icon,
       provider,
     });
     emit();
   };
 
+  const scanLegacyInjected = () => {
+    const win = window as unknown as {
+      ethereum?: Eip1193Provider & { providers?: Eip1193Provider[] };
+      okxwallet?: Eip1193Provider;
+      rabby?: Eip1193Provider;
+    };
+
+    if (win.okxwallet) {
+      addWallet({
+        id: 'com.okex.wallet',
+        name: 'OKX Wallet',
+        rdns: 'com.okex.wallet',
+        provider: win.okxwallet,
+      });
+    }
+
+    if (win.rabby) {
+      addWallet({
+        id: 'io.rabby',
+        name: 'Rabby Wallet',
+        rdns: 'io.rabby',
+        provider: win.rabby,
+      });
+    }
+
+    if (Array.isArray(win.ethereum?.providers) && win.ethereum.providers.length > 0) {
+      for (const p of win.ethereum.providers) {
+        const meta = inferLegacyWalletName(p);
+        addWallet({ id: meta.rdns, name: meta.name, rdns: meta.rdns, provider: p });
+      }
+    } else if (win.ethereum) {
+      const meta = inferLegacyWalletName(win.ethereum);
+      addWallet({ id: meta.rdns, name: meta.name, rdns: meta.rdns, provider: win.ethereum });
+    }
+
+    emit();
+  };
+
   window.addEventListener('eip6963:announceProvider', onAnnounce);
   window.dispatchEvent(new Event('eip6963:requestProvider'));
 
-  // Legacy fallback if wallet does not implement EIP-6963
-  const fallbackTimer = window.setTimeout(() => {
-    if (map.size === 0) {
-      const win = window as unknown as { ethereum?: Eip1193Provider; okxwallet?: Eip1193Provider };
-      if (win.okxwallet) {
-        map.set('com.okex.wallet', {
-          id: 'com.okex.wallet',
-          name: 'OKX Wallet',
-          rdns: 'com.okex.wallet',
-          provider: win.okxwallet,
-        });
-      }
-      if (win.ethereum) {
-        const meta = inferLegacyWalletName(win.ethereum);
-        map.set(meta.rdns, {
-          id: meta.rdns,
-          name: meta.name,
-          rdns: meta.rdns,
-          provider: win.ethereum,
-        });
-      }
-      if (map.size > 0) emit();
-    }
-  }, 250);
+  // Re-request after hydration and scan legacy globals so late-injecting wallets always appear
+  const t1 = window.setTimeout(() => {
+    window.dispatchEvent(new Event('eip6963:requestProvider'));
+    scanLegacyInjected();
+  }, 300);
+
+  const t2 = window.setTimeout(() => {
+    window.dispatchEvent(new Event('eip6963:requestProvider'));
+    scanLegacyInjected();
+  }, 1200);
 
   return () => {
-    window.clearTimeout(fallbackTimer);
+    window.clearTimeout(t1);
+    window.clearTimeout(t2);
     window.removeEventListener('eip6963:announceProvider', onAnnounce);
   };
 }
@@ -292,14 +325,41 @@ export async function addShieldedBnbNetworkToWallet(
 export async function connectInjectedWallet(
   provider: Eip1193Provider,
 ): Promise<{ address: Address; chainId: number }> {
-  const accounts = (await provider.request({ method: 'eth_requestAccounts' })) as Address[];
-  if (!accounts || accounts.length === 0) {
-    throw new Error('No wallet account approved.');
+  let accounts: Address[] = [];
+  try {
+    const res = await provider.request({ method: 'eth_requestAccounts' });
+    accounts = Array.isArray(res) ? (res as Address[]) : [];
+  } catch (err) {
+    const code = (err as { code?: number })?.code;
+    const msg = err instanceof Error ? err.message : String(err);
+    if (code === 4001) {
+      throw new Error('Connection rejected in wallet popup. Unlock your wallet and approve the connection.');
+    }
+    if (code === -32002) {
+      throw new Error('A wallet connection prompt is already open — click your Rabby/MetaMask extension icon in the toolbar.');
+    }
+    throw new Error(msg || 'Wallet connection failed. Make sure your wallet extension is unlocked.');
   }
-  const chainHex = (await provider.request({ method: 'eth_chainId' })) as Hex;
+
+  if (!accounts.length) {
+    throw new Error('No wallet account was returned. Unlock your wallet and try again.');
+  }
+
+  let chainId = 0;
+  try {
+    const rawChain = await provider.request({ method: 'eth_chainId' });
+    if (typeof rawChain === 'number') {
+      chainId = rawChain;
+    } else if (typeof rawChain === 'string' && rawChain.trim()) {
+      chainId = Number(BigInt(rawChain));
+    }
+  } catch {
+    chainId = 0;
+  }
+
   return {
     address: accounts[0],
-    chainId: Number(BigInt(chainHex)),
+    chainId,
   };
 }
 
