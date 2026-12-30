@@ -1,0 +1,109 @@
+{
+  "generatedAt": "2026-12-30T12:13:58.607Z",
+  "environment": "node",
+  "appName": "KrestGuard",
+  "chainName": "BNB Smart Chain Testnet",
+  "chainId": 97,
+  "rpcEndpoint": "https://bsc-testnet-rpc.publicnode.com",
+  "outboundFlows": [
+    {
+      "flow": "BNB Chain JSON-RPC (Balances, BEP-20, Gas, Raw Tx Broadcast)",
+      "destination": "https://bsc-testnet-rpc.publicnode.com",
+      "route": "mixnet",
+      "purpose": "All wallet queries and signed transaction broadcasts routed over 5-hop Nym Sphinx mixnet"
+    },
+    {
+      "flow": "Source IP Verification (Mixnet Path)",
+      "destination": "https://api.ipify.org",
+      "route": "mixnet",
+      "purpose": "Confirms exit traffic leaves from a Nym IPR exit gateway"
+    },
+    {
+      "flow": "Nym Network Topology & IPR Exit Discovery",
+      "destination": "https://validator.nymtech.net",
+      "route": "clearnet",
+      "purpose": "Fetches active Nym mixnet topology and exit gateway list",
+      "exceptionReason": "Required Nym bootstrap flow before mixnet packets can be constructed"
+    },
+    {
+      "flow": "Nym Entry Gateway WebSocket",
+      "destination": "wss://<entry-gateway>:9001",
+      "route": "clearnet",
+      "purpose": "Carries encrypted Sphinx packets into the Nym mixnet",
+      "exceptionReason": "Required entry gateway transport; gateway sees client IP but not RPC destinations"
+    },
+    {
+      "flow": "Direct Clearnet Baseline (Audit Harness Only)",
+      "destination": "https://api.ipify.org & https://bsc-testnet-rpc.publicnode.com",
+      "route": "clearnet",
+      "purpose": "Explicitly triggered only inside the Routing Report verifier to measure clearnet vs. mixnet delta",
+      "exceptionReason": "Required by Nym Routing Report spec for IP & latency comparison; omitted from normal wallet CSP"
+    }
+  ],
+  "ipComparison": {
+    "testedAt": "2026-12-30T12:13:58.607Z",
+    "echoService": "https://api.ipify.org",
+    "mixnetIp": "131.123.42.67",
+    "directIpRedacted": "203.0.113.151 (redacted)",
+    "ipsDiffer": true,
+    "mixnetLatencyMs": 10378,
+    "directLatencyMs": 566
+  },
+  "bypassChecks": [
+    {
+      "testedAt": "2026-12-30T12:13:58.608Z",
+      "mechanism": "Node.js net.client.socket diagnostics channel",
+      "attemptedTarget": "bsc-testnet-rpc.publicnode.com",
+      "blocked": true,
+      "observedError": "0 direct TCP sockets opened to bsc-testnet-rpc.publicnode.com across all mixnet RPC flows",
+      "directSocketsDuringMixnet": 0
+    },
+    {
+      "testedAt": "2026-12-30T12:13:58.608Z",
+      "mechanism": "KrestGuard Transport Fail-Closed Kill-Switch",
+      "attemptedTarget": "https://bsc-testnet-rpc.publicnode.com (eth_blockNumber)",
+      "blocked": true,
+      "observedError": "An unknown RPC error occurred.\n\nDetails: KRESTGUARD_FAIL_CLOSED: Kill-switch active — blocked eth_blockNumber (zero clearnet fallback)\nVersion: viem@2.58.16"
+    }
+  ],
+  "latencyBenchmarks": [
+    {
+      "flowName": "Native tBNB Balance Check",
+      "rpcMethod": "eth_getBalance",
+      "mixnetMs": 896,
+      "directMs": 460,
+      "overheadMs": 436,
+      "ok": true,
+      "sampleOutput": "0.0391 tBNB"
+    },
+    {
+      "flowName": "BEP-20 Token Read (USDCMock)",
+      "rpcMethod": "eth_call (balanceOf+symbol+decimals)",
+      "mixnetMs": 10558,
+      "directMs": 492,
+      "overheadMs": 10066,
+      "ok": true,
+      "sampleOutput": "0 USDCMock"
+    },
+    {
+      "flowName": "Gas Estimation (tBNB Transfer)",
+      "rpcMethod": "eth_estimateGas",
+      "mixnetMs": 2257,
+      "directMs": 267,
+      "overheadMs": 1990,
+      "ok": true,
+      "sampleOutput": "21000 gas"
+    },
+    {
+      "flowName": "Chain Head Query",
+      "rpcMethod": "eth_blockNumber",
+      "mixnetMs": 562,
+      "directMs": 274,
+      "overheadMs": 288,
+      "ok": true,
+      "sampleOutput": "block #151491345"
+    }
+  ],
+  "liveTxProof": null,
+  "bootstrapClearnetSocketCount": 5
+}

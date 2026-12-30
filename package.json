@@ -1,0 +1,16 @@
+{
+  "name": "krestguard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "KrestGuard — Fail-Closed BNB Chain Network-Privacy Infrastructure over the Nym Mixnet (Reusable viem Transport, Local RPC Proxy, Private BNB Wallet & Verifiable Routing Report)",
+  "scripts": {
+    "dev": "npm --prefix web run dev",
+    "build": "npm --prefix web run build",
+    "start": "npm --prefix web run start",
+    "proxy": "node cli/proxy.mjs",
+    "proxy:mainnet": "KRESTGUARD_CHAIN=bscMainnet node cli/proxy.mjs",
+    "test:proxy": "node cli/test-proxy.mjs",
+    "report": "node cli/generate-report.mjs",
+    "typecheck": "npm --prefix web run typecheck"
+  }
+}
