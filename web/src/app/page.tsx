@@ -144,11 +144,7 @@ export default function KrestGuardPage() {
         {/* Hero statement */}
         <section className="animate-fade-up flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium text-emerald-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              5-Hop Nym Sphinx Mixnet · CSP Fail-Closed · Reusable viem Layer
-            </div>
-            <h1 className="mt-3 text-3xl font-semibold tracking-[-0.035em] text-white sm:text-4xl">
+            <h1 className="text-3xl font-semibold tracking-[-0.035em] text-white sm:text-4xl">
               Hide your IP from every BNB Chain RPC — by construction.
             </h1>
             <p className="mt-2.5 text-sm leading-relaxed text-zinc-400">
