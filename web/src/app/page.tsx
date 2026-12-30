@@ -32,6 +32,13 @@ import {
 
 type TabKey = 'shield' | 'passkey' | 'report' | 'infra';
 
+const NAV_TABS: Array<{ id: TabKey; label: string }> = [
+  { id: 'shield', label: 'Shield Wallet' },
+  { id: 'passkey', label: 'Passkey Vault' },
+  { id: 'report', label: 'Routing Audit' },
+  { id: 'infra', label: 'Developers' },
+];
+
 export default function KrestGuardPage() {
   const [activeTab, setActiveTab] = useState<TabKey>('shield');
   const [networkKey, setNetworkKey] = useState<NetworkKey>('bscTestnet');
@@ -120,7 +127,7 @@ export default function KrestGuardPage() {
         setTunnelStatus('error');
         setTunnelError(
           health.reason ||
-            'Nym exit gateway went silent (ExitSilent). Click "Reconnect Fresh Nym Exit" to rotate.',
+            'Nym exit gateway went silent (ExitSilent). Click "Reconnect Fresh Exit" to rotate.',
         );
       }
     }, 6_000);
@@ -140,125 +147,131 @@ export default function KrestGuardPage() {
   const blockedCount = leakEvents.length + telemetry.filter((t) => t.route === 'blocked').length;
 
   return (
-    <div className="min-h-screen pb-24">
-      {/* Apple macOS-style translucent floating header */}
+    <div className="min-h-screen pb-28">
+      {/* Minimal Apple.com-style frosted glass header with centered floating navigation */}
       <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-black/75 backdrop-blur-2xl">
-        <div className="mx-auto flex max-w-[1160px] items-center justify-between gap-4 px-5 py-3.5 sm:px-7">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-[12px] border border-[#30d158]/35 bg-[#30d158]/15 text-[#30d158]">
+        <div className="mx-auto flex h-16 max-w-[1080px] items-center justify-between gap-4 px-5 sm:px-6">
+          {/* Brand Wordmark */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('shield')}
+            className="flex items-center gap-2.5 text-left"
+          >
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f5f5f7] text-black">
               <svg
-                width="18"
-                height="18"
+                width="15"
+                height="15"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="2.3"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                <circle cx="12" cy="11" r="2.5" />
               </svg>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[15px] font-semibold tracking-[-0.025em] text-[#f5f5f7]">
-                  KrestGuard
-                </span>
-                <span className="rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-[#a1a1a6]">
-                  NYM × BNB
-                </span>
-              </div>
-              <p className="hidden text-[11px] text-[#8e8e93] sm:block">
-                Fail-Closed Network Privacy &amp; Passkey Vault for BNB Chain
-              </p>
-            </div>
-          </div>
+            <span className="text-[16px] font-semibold tracking-[-0.025em] text-[#f5f5f7]">
+              KrestGuard
+            </span>
+          </button>
 
-          <div className="flex items-center rounded-full border border-white/[0.09] bg-white/[0.04] p-1 text-xs">
-            <button
-              type="button"
-              onClick={() => setNetworkKey('bscTestnet')}
-              className={`rounded-full px-3 py-1 font-medium transition ${
-                networkKey === 'bscTestnet'
-                  ? 'bg-[#f5f5f7] text-black'
-                  : 'text-[#a1a1a6] hover:text-white'
-              }`}
-            >
-              BSC Testnet
-            </button>
-            <button
-              type="button"
-              onClick={() => setNetworkKey('bscMainnet')}
-              className={`rounded-full px-3 py-1 font-medium transition ${
-                networkKey === 'bscMainnet'
-                  ? 'bg-[#f5f5f7] text-black'
-                  : 'text-[#a1a1a6] hover:text-white'
-              }`}
-            >
-              Mainnet RO
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-[1160px] space-y-7 px-5 pt-10 sm:px-7">
-        {/* Clean Apple Hero — No eyebrow pills, tight display tracking */}
-        <section className="animate-fade-up flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl">
-            <h1 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.038em] text-[#f5f5f7] sm:text-[42px]">
-              Private BNB Chain access — for your existing wallet or a Passkey Vault.
-            </h1>
-            <p className="mt-3.5 text-[15px] leading-relaxed text-[#a1a1a6]">
-              Shield <strong className="font-medium text-[#f5f5f7]">Rabby, MetaMask, OKX Wallet</strong>, or sign in with a biometric <strong className="font-medium text-[#f5f5f7]">WebAuthn Passkey Wallet</strong> — routing 100% of BNB Chain RPC traffic through the 5-hop Nym Sphinx mixnet with fail-closed CSP enforcement and a live verifiable Routing Report.
-            </p>
-          </div>
-
-          {/* Apple Segmented Navigation */}
+          {/* Centered Desktop Pill Navigation */}
           <nav
-            aria-label="Primary Workspace"
-            className="inline-flex flex-wrap self-start rounded-full border border-white/[0.09] bg-[#14151a]/90 p-1.5 backdrop-blur-2xl lg:self-end"
+            aria-label="Primary"
+            className="hidden items-center gap-1 rounded-full border border-white/[0.08] bg-[#161618] p-1 md:flex"
           >
-            {(
-              [
-                { id: 'shield', label: 'Shield My Wallet' },
-                { id: 'passkey', label: 'Passkey Wallet' },
-                { id: 'report', label: 'Routing Report' },
-                { id: 'infra', label: 'SDK & Proxy' },
-              ] as const
-            ).map((tab) => (
+            {NAV_TABS.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`rounded-full px-4 py-2 text-xs font-semibold tracking-[-0.01em] transition ${
+                className={`rounded-full px-4 py-1.5 text-[13px] font-medium tracking-[-0.01em] transition ${
                   activeTab === tab.id
-                    ? 'bg-[#f5f5f7] text-black shadow-sm'
-                    : 'text-[#a1a1a6] hover:text-white'
+                    ? 'bg-[#f5f5f7] text-black font-semibold'
+                    : 'text-[#a1a1a6] hover:text-[#f5f5f7]'
                 }`}
               >
                 {tab.label}
               </button>
             ))}
           </nav>
+
+          {/* Compact Network Segmented Switch */}
+          <div className="flex items-center rounded-full border border-white/[0.08] bg-[#161618] p-1 text-[12px]">
+            <button
+              type="button"
+              onClick={() => setNetworkKey('bscTestnet')}
+              className={`rounded-full px-3 py-1 font-medium transition ${
+                networkKey === 'bscTestnet'
+                  ? 'bg-white/[0.14] text-[#f5f5f7]'
+                  : 'text-[#8e8e93] hover:text-[#f5f5f7]'
+              }`}
+            >
+              Testnet
+            </button>
+            <button
+              type="button"
+              onClick={() => setNetworkKey('bscMainnet')}
+              className={`rounded-full px-3 py-1 font-medium transition ${
+                networkKey === 'bscMainnet'
+                  ? 'bg-white/[0.14] text-[#f5f5f7]'
+                  : 'text-[#8e8e93] hover:text-[#f5f5f7]'
+              }`}
+            >
+              Mainnet RO
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Pill Navigation */}
+        <div className="flex justify-center border-t border-white/[0.06] px-4 py-2 md:hidden">
+          <nav className="inline-flex items-center gap-1 rounded-full bg-[#161618] p-1">
+            {NAV_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                  activeTab === tab.id ? 'bg-[#f5f5f7] text-black font-semibold' : 'text-[#a1a1a6]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-[1080px] space-y-8 px-5 pt-12 sm:px-6 sm:pt-16">
+        {/* Iconic Centered Apple Editorial Hero — Zero Eyebrow Pills */}
+        <section className="mx-auto max-w-3xl text-center animate-fade-up">
+          <h1 className="text-[36px] font-semibold leading-[1.05] tracking-[-0.04em] text-[#f5f5f7] sm:text-[52px]">
+            Your BNB Chain wallet.
+            <br />
+            Invisible on the network.
+          </h1>
+          <p className="mx-auto mt-4 max-w-2xl text-[16px] leading-[1.5] text-[#86868b] sm:text-[18px]">
+            Route Rabby, MetaMask, OKX, or a biometric Passkey Vault through the 5-hop Nym mixnet — with fail-closed protection and a live verifiable Routing Audit.
+          </p>
         </section>
 
         {tunnelError && (
-          <div className="flex flex-col gap-3 rounded-2xl border border-[#ff453a]/35 bg-[#ff453a]/10 px-5 py-3.5 text-xs text-[#ff6961] sm:flex-row sm:items-center sm:justify-between">
+          <div className="mx-auto flex max-w-[1040px] flex-col gap-3 rounded-2xl border border-[#ff453a]/35 bg-[#ff453a]/10 px-5 py-3.5 text-xs text-[#ff6961] sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <strong>Mixnet Tunnel Notice (Fail-Closed):</strong> {tunnelError}
+              <strong>Fail-Closed Notice:</strong> {tunnelError}
             </div>
             <button
               type="button"
               onClick={reconnectFreshTunnel}
-              className="apple-btn-emerald shrink-0 py-1.5 text-xs"
+              className="apple-btn-emerald min-h-[36px] shrink-0 px-4 py-1.5 text-xs"
             >
-              Reconnect Fresh Nym Exit
+              Reconnect Fresh Exit
             </button>
           </div>
         )}
 
-        {/* Always-visible 5-Hop Live Sphinx Tunnel Instrument */}
+        {/* Compact Apple Private Relay–style Status Bar (Expandable 5-Hop Inspector) */}
         <MixnetVisualizer
           tunnelStatus={tunnelStatus}
           killSwitch={killSwitch}
@@ -278,54 +291,57 @@ export default function KrestGuardPage() {
           onToggleKillSwitch={handleToggleKillSwitch}
         />
 
-        {activeTab === 'shield' && (
-          <ShieldWalletHub
-            networkKey={networkKey}
-            bridgeHealth={bridgeHealth}
-            bridgeTelemetry={bridgeTelemetry}
-            onRefreshBridge={refreshBridgeState}
-            onSwitchToPasskey={() => setActiveTab('passkey')}
-          />
-        )}
+        {/* Active Focused Workspace */}
+        <div className="mx-auto max-w-[1040px]">
+          {activeTab === 'shield' && (
+            <ShieldWalletHub
+              networkKey={networkKey}
+              bridgeHealth={bridgeHealth}
+              bridgeTelemetry={bridgeTelemetry}
+              onRefreshBridge={refreshBridgeState}
+              onSwitchToPasskey={() => setActiveTab('passkey')}
+            />
+          )}
 
-        {activeTab === 'passkey' && (
-          <PasskeyWallet
-            networkKey={networkKey}
-            tunnelStatus={tunnelStatus}
-            killSwitch={killSwitch}
-            onActiveAddressChange={setActiveVaultAddress}
-            onTelemetry={handleTelemetry}
-            onBlocked={handleBlocked}
-            onTunnelFailed={handleTunnelFailed}
-            onTransmittingChange={setIsTransmitting}
-            recentTelemetry={telemetry}
-          />
-        )}
+          {activeTab === 'passkey' && (
+            <PasskeyWallet
+              networkKey={networkKey}
+              tunnelStatus={tunnelStatus}
+              killSwitch={killSwitch}
+              onActiveAddressChange={setActiveVaultAddress}
+              onTelemetry={handleTelemetry}
+              onBlocked={handleBlocked}
+              onTunnelFailed={handleTunnelFailed}
+              onTransmittingChange={setIsTransmitting}
+              recentTelemetry={telemetry}
+            />
+          )}
 
-        {activeTab === 'report' && (
-          <RoutingReportPanel
-            networkKey={networkKey}
-            tunnelStatus={tunnelStatus}
-            activeAddress={activeVaultAddress ?? '0x6c8c3fc2717ce887b41e85141b7acd7e0a197946'}
-            ipComparison={ipComparison}
-            onIpComparison={setIpComparison}
-            bypassChecks={bypassChecks}
-            onBypassChecks={setBypassChecks}
-            benchmarks={benchmarks}
-            onBenchmarks={setBenchmarks}
-            recentTelemetry={telemetry}
-            leakEvents={leakEvents}
-            onTelemetry={handleTelemetry}
-            onBlocked={handleBlocked}
-            onTunnelFailed={handleTunnelFailed}
-            onTransmittingChange={setIsTransmitting}
-          />
-        )}
+          {activeTab === 'report' && (
+            <RoutingReportPanel
+              networkKey={networkKey}
+              tunnelStatus={tunnelStatus}
+              activeAddress={activeVaultAddress ?? '0x6c8c3fc2717ce887b41e85141b7acd7e0a197946'}
+              ipComparison={ipComparison}
+              onIpComparison={setIpComparison}
+              bypassChecks={bypassChecks}
+              onBypassChecks={setBypassChecks}
+              benchmarks={benchmarks}
+              onBenchmarks={setBenchmarks}
+              recentTelemetry={telemetry}
+              leakEvents={leakEvents}
+              onTelemetry={handleTelemetry}
+              onBlocked={handleBlocked}
+              onTunnelFailed={handleTunnelFailed}
+              onTransmittingChange={setIsTransmitting}
+            />
+          )}
 
-        {activeTab === 'infra' && <InfraShowcase />}
+          {activeTab === 'infra' && <InfraShowcase />}
+        </div>
 
-        <footer className="border-t border-white/[0.07] pt-7 text-center text-[11.5px] text-[#8e8e93]">
-          KrestGuard · Built for BNB Chain Privacy Hackathon (Nym Network Privacy Track) · Honest Threat Model: hides IP &amp; network metadata from RPC providers; on-chain BNB addresses remain public.
+        <footer className="mx-auto max-w-[1040px] border-t border-white/[0.08] pt-8 text-center text-[12px] text-[#6e6e73]">
+          KrestGuard · Nym Network Privacy Track · BNB Chain Privacy Hackathon · Hides IP &amp; network metadata from RPC providers; on-chain BNB addresses remain public.
         </footer>
       </main>
     </div>

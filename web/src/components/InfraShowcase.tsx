@@ -30,10 +30,10 @@ const client = createPublicClient({
 
 const block = await client.getBlockNumber(); // 100% routed via Nym`;
 
-const PROXY_SNIPPET = `# Start local BNB Chain Mixnet RPC Proxy (http://127.0.0.1:8549)
+const PROXY_SNIPPET = `# Start local BNB Chain Mixnet RPC Bridge (http://127.0.0.1:8549)
 npm run proxy
 
-# Use with Foundry (cast), Hardhat, MetaMask, Rabby, or any BNB AI Agent:
+# Use with Foundry (cast), Hardhat, Rabby, MetaMask, OKX, or BNB AI Agents:
 cast block-number --rpc-url http://127.0.0.1:8549
 cast balance 0x6c8c3fc2717ce887b41e85141b7acd7e0a197946 --rpc-url http://127.0.0.1:8549
 
@@ -79,7 +79,7 @@ export function InfraShowcase() {
     } catch {
       setProxyHealth({
         ok: false,
-        error: 'Local proxy not running on 127.0.0.1:8549. Run `npm run proxy` locally to route MetaMask, Foundry, or AI agents through Nym.',
+        error: 'Local bridge not detected on 127.0.0.1:8549. Run `npm run proxy` or open the launcher first.',
       });
     } finally {
       setProbing(false);
@@ -87,87 +87,97 @@ export function InfraShowcase() {
   }
 
   return (
-    <div className="space-y-5 animate-fade-up">
-      <div className="grid gap-5 lg:grid-cols-2">
-        {/* Reusable viem Transport SDK */}
-        <div className="apple-card p-6">
-          <div className="flex items-center justify-between gap-2">
+    <div className="space-y-7 animate-fade-up">
+      <div className="grid gap-7 lg:grid-cols-2">
+        {/* Drop-in viem SDK */}
+        <div className="apple-card p-7">
+          <div className="flex items-start justify-between gap-3">
             <div>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
-                Reusable Infrastructure
-              </span>
-              <h2 className="mt-0.5 text-base font-semibold tracking-[-0.02em] text-white">
-                @krestguard/transport (viem Drop-In)
+              <h2 className="text-[20px] font-semibold tracking-[-0.025em] text-[#f5f5f7]">
+                @krestguard/transport
               </h2>
+              <p className="mt-1 text-[13.5px] leading-relaxed text-[#86868b]">
+                Drop-in fail-closed <code className="mono-nums text-[#f5f5f7]">viem</code> transport for BNB Chain dApps and AI agents.
+              </p>
             </div>
             <button
               type="button"
               onClick={() => copy('sdk', SDK_SNIPPET)}
-              className="apple-btn-ghost py-1.5 text-xs"
+              className="apple-btn-ghost min-h-[34px] shrink-0 px-3.5 py-1 text-xs"
             >
-              {copied === 'sdk' ? 'Copied' : 'Copy Code'}
+              {copied === 'sdk' ? 'Copied' : 'Copy'}
             </button>
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-zinc-400">
-            Any BNB Chain wallet, dApp, or AI agent can drop in <code className="mono-nums text-zinc-200">createKrestGuardTransport</code> to enforce fail-closed Nym routing, timing jitter, and live telemetry without rewriting business logic.
-          </p>
-          <pre className="apple-inset mono-nums mt-4 overflow-x-auto p-4 text-[11.5px] leading-relaxed text-zinc-200">
-            {SDK_SNIPPET}
-          </pre>
+
+          <div className="mt-5 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0a0a0c]">
+            <div className="flex items-center gap-1.5 border-b border-white/[0.07] px-4 py-2.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+              <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+              <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+              <span className="mono-nums ml-2 text-[11px] text-[#6e6e73]">client.ts</span>
+            </div>
+            <pre className="mono-nums overflow-x-auto p-4 text-[12px] leading-relaxed text-[#e5e5ea]">
+              {SDK_SNIPPET}
+            </pre>
+          </div>
         </div>
 
-        {/* Local BNB Privacy RPC Proxy */}
-        <div className="apple-card p-6">
-          <div className="flex items-center justify-between gap-2">
+        {/* Local Bridge & CLI Verifier */}
+        <div className="apple-card p-7">
+          <div className="flex items-start justify-between gap-3">
             <div>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-400">
-                For MetaMask · Rabby · Foundry · Agents
-              </span>
-              <h2 className="mt-0.5 text-base font-semibold tracking-[-0.02em] text-white">
-                KrestGuard Local Privacy RPC Proxy
+              <h2 className="text-[20px] font-semibold tracking-[-0.025em] text-[#f5f5f7]">
+                Local RPC Bridge &amp; CLI
               </h2>
+              <p className="mt-1 text-[13.5px] leading-relaxed text-[#86868b]">
+                Route Foundry, Hardhat, Rabby, MetaMask, OKX, and autonomous agents over Nym with socket auditing.
+              </p>
             </div>
             <button
               type="button"
               onClick={() => copy('proxy', PROXY_SNIPPET)}
-              className="apple-btn-ghost py-1.5 text-xs"
+              className="apple-btn-ghost min-h-[34px] shrink-0 px-3.5 py-1 text-xs"
             >
-              {copied === 'proxy' ? 'Copied' : 'Copy CLI'}
+              {copied === 'proxy' ? 'Copied' : 'Copy'}
             </button>
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-zinc-400">
-            Upgrade existing BNB Chain tools without switching wallets. Point MetaMask, Rabby, Hardhat, Foundry, or an autonomous agent to <code className="mono-nums text-zinc-200">http://127.0.0.1:8549</code> — KrestGuard forwards 100% of JSON-RPC requests through Nym while auditing <code className="mono-nums text-zinc-200">net.client.socket</code> for zero direct RPC sockets.
-          </p>
-          <pre className="apple-inset mono-nums mt-4 overflow-x-auto p-4 text-[11.5px] leading-relaxed text-zinc-200">
-            {PROXY_SNIPPET}
-          </pre>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-4">
-            <div className="text-xs text-zinc-400">
-              Running KrestGuard Proxy locally? Check its live status:
+          <div className="mt-5 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0a0a0c]">
+            <div className="flex items-center gap-1.5 border-b border-white/[0.07] px-4 py-2.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+              <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+              <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+              <span className="mono-nums ml-2 text-[11px] text-[#6e6e73]">terminal</span>
             </div>
+            <pre className="mono-nums overflow-x-auto p-4 text-[12px] leading-relaxed text-[#e5e5ea]">
+              {PROXY_SNIPPET}
+            </pre>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs text-[#86868b]">Check local bridge health</span>
             <button
               type="button"
               onClick={probeLocalProxy}
               disabled={probing}
-              className="apple-btn-ghost text-xs"
+              className="apple-btn-ghost min-h-[36px] px-4 py-1.5 text-xs"
             >
-              {probing ? 'Checking 127.0.0.1:8549…' : 'Probe Local Proxy'}
+              {probing ? 'Checking…' : 'Probe 127.0.0.1:8549'}
             </button>
           </div>
 
           {proxyHealth && (
             <div
-              className={`mt-3 rounded-xl border p-3 text-xs ${
+              className={`mt-3 rounded-2xl px-4 py-3 text-xs ${
                 proxyHealth.ok
-                  ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200'
-                  : 'border-white/10 bg-white/[0.03] text-zinc-400'
+                  ? 'bg-[#30d158]/15 text-[#7ef09b]'
+                  : 'bg-white/[0.05] text-[#a1a1a6]'
               }`}
             >
               {proxyHealth.ok ? (
                 <div className="mono-nums">
-                  LIVE · Exit IP {proxyHealth.exitIp} · Routed {proxyHealth.routed} RPCs · Direct Bypass Sockets:{' '}
-                  {proxyHealth.bypassSockets}
+                  LIVE · Exit IP {proxyHealth.exitIp} · {proxyHealth.routed} routed · {proxyHealth.bypassSockets}{' '}
+                  direct bypass sockets
                 </div>
               ) : (
                 <div>{proxyHealth.error}</div>
@@ -177,18 +187,15 @@ export function InfraShowcase() {
         </div>
       </div>
 
-      {/* Browser CSP Header Inspection */}
-      <div className="apple-card p-6">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
-          Active Browser Network Boundary
-        </div>
-        <h3 className="mt-0.5 text-[15px] font-semibold text-white">
-          Enforced Content-Security-Policy (BSC RPC Hosts Physically Excluded)
+      {/* Browser Network Boundary Proof */}
+      <div className="apple-card p-7 sm:p-8">
+        <h3 className="text-[18px] font-semibold tracking-[-0.025em] text-[#f5f5f7]">
+          Enforced Browser Content-Security-Policy
         </h3>
-        <p className="mt-1 text-xs text-zinc-400">
-          Served via HTTP response headers in <code className="mono-nums text-zinc-200">next.config.ts</code>. Any accidental clearnet request to a BNB RPC node fails at the browser engine level even if application code has a bug.
+        <p className="mt-1 text-[13.5px] text-[#86868b]">
+          Served via HTTP headers in <code className="mono-nums text-[#f5f5f7]">next.config.ts</code>. All BNB Chain RPC hosts are physically excluded from <code className="mono-nums text-[#f5f5f7]">connect-src</code>.
         </p>
-        <div className="apple-inset mono-nums mt-3 overflow-x-auto p-3.5 text-[11px] leading-relaxed text-emerald-300/90">
+        <div className="apple-inset mono-nums mt-4 overflow-x-auto p-4 text-[12px] leading-relaxed text-[#30d158]">
           connect-src &apos;self&apos; wss: https://validator.nymtech.net https://nymapi.nymtech.net https://api.ipify.org https://icanhazip.com https://checkip.amazonaws.com http://127.0.0.1:8549;
         </div>
       </div>

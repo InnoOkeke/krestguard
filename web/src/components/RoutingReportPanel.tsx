@@ -40,8 +40,6 @@ interface RoutingReportPanelProps {
   onTransmittingChange: (busy: boolean) => void;
 }
 
-// Verified direct clearnet baselines from reproducible Node.js CLI verifier (`npm run report`)
-// Browser direct clearnet calls to BSC RPC are intentionally blocked by Content-Security-Policy.
 const CLI_DIRECT_BASELINES_MS: Record<string, number> = {
   eth_getBalance: 1435,
   'eth_call (balanceOf)': 1161,
@@ -154,12 +152,7 @@ export function RoutingReportPanel({
       chainId: net.chainId,
       rpcEndpoint: net.rpcUrl,
       outboundFlows,
-      ipComparison: ipComparison
-        ? {
-            ...ipComparison,
-            directIpRaw: undefined, // Never export raw user IP
-          }
-        : null,
+      ipComparison: ipComparison ? { ...ipComparison, directIpRaw: undefined } : null,
       bypassChecks,
       latencyBenchmarks: benchmarks,
       recentTelemetry: recentTelemetry.slice(0, 30),
@@ -177,25 +170,25 @@ export function RoutingReportPanel({
   }
 
   return (
-    <div className="space-y-5 animate-fade-up">
-      {/* Header action bar */}
-      <div className="apple-card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-7 animate-fade-up">
+      {/* Apple App Privacy Report Header */}
+      <div className="apple-card flex flex-col gap-5 p-7 sm:flex-row sm:items-center sm:justify-between sm:p-8">
         <div>
-          <h2 className="text-lg font-semibold tracking-[-0.02em] text-white">
-            Verifiable Nym Routing Report
+          <h2 className="text-[24px] font-semibold tracking-[-0.03em] text-[#f5f5f7]">
+            Nym Routing Audit
           </h2>
-          <p className="mt-0.5 text-xs text-zinc-400">
-            Covers all 4 Nym audit criteria: Outbound Flows, Source IP Diff, Fail-Closed Bypass Proof, and 4 BNB Chain Latency Flows.
+          <p className="mt-1 text-[14px] text-[#86868b]">
+            Verify source IP masking, fail-closed bypass prevention, 4-flow latency, and every outbound connection.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={handleRunFullAudit}
             disabled={busyStep !== null}
-            className="apple-btn-emerald"
+            className="apple-btn-primary"
           >
-            {busyStep === 'all' ? 'Running Live Audit…' : 'Run Complete Live Audit'}
+            {busyStep === 'all' ? 'Running Audit…' : 'Run Complete Audit'}
           </button>
           <button
             type="button"
@@ -227,168 +220,179 @@ export function RoutingReportPanel({
       </div>
 
       {errorMsg && (
-        <div className="rounded-2xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+        <div className="rounded-2xl bg-[#ff453a]/15 px-5 py-3.5 text-xs text-[#ff6961]">
           {errorMsg}
         </div>
       )}
 
-      {/* Part 2 & Part 3 side-by-side */}
-      <div className="grid gap-5 lg:grid-cols-2">
-        {/* Part 2: Echo IP Comparison */}
-        <div className="apple-card p-5">
-          <div className="flex items-center justify-between gap-2">
+      {/* Part 2 & Part 3: Source IP + Bypass Prevention */}
+      <div className="grid gap-7 lg:grid-cols-2">
+        {/* Source IP Diff */}
+        <div className="apple-card p-7">
+          <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Part 2</div>
-              <h3 className="mt-0.5 text-[15px] font-semibold text-zinc-100">Source IP Comparison (Echo Service)</h3>
+              <h3 className="text-[18px] font-semibold tracking-[-0.025em] text-[#f5f5f7]">
+                Source IP Comparison
+              </h3>
+              <p className="mt-0.5 text-xs text-[#86868b]">Echo service with vs. without Nym</p>
             </div>
             <button
               type="button"
               onClick={handleIpCheck}
               disabled={tunnelStatus !== 'ready' || busyStep !== null}
-              className="apple-btn-ghost text-xs"
+              className="apple-btn-ghost min-h-[36px] px-3.5 py-1.5 text-xs"
             >
-              {busyStep === 'ip' ? 'Probing…' : 'Run Echo IP Proof'}
+              {busyStep === 'ip' ? 'Probing…' : 'Run Echo Check'}
             </button>
           </div>
 
           {ipComparison ? (
-            <div className="mt-4 space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.08] p-3.5">
-                  <div className="text-[11px] text-emerald-300/80">Nym Mixnet Exit IP</div>
-                  <div className="mono-nums mt-1 text-base font-semibold text-emerald-300">
+            <div className="mt-6 space-y-4">
+              <div className="grid grid-cols-2 gap-3.5">
+                <div className="apple-group p-4">
+                  <div className="text-[11.5px] font-medium text-[#30d158]">Nym Exit IP</div>
+                  <div className="mono-nums mt-1.5 text-[18px] font-semibold text-white">
                     {ipComparison.mixnetIp}
                   </div>
-                  <div className="mono-nums mt-1 text-[11px] text-zinc-400">
-                    {ipComparison.mixnetLatencyMs}ms via Nym
+                  <div className="mono-nums mt-1 text-[11px] text-[#8e8e93]">
+                    {ipComparison.mixnetLatencyMs} ms via Nym
                   </div>
                 </div>
-                <div className="apple-inset p-3.5">
+                <div className="apple-group p-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-zinc-400">Direct Clearnet IP</span>
+                    <span className="text-[11.5px] font-medium text-[#a1a1a6]">Direct IP</span>
                     <button
                       type="button"
                       onClick={() => setShowRawDirectIp((v) => !v)}
-                      className="text-[10px] text-indigo-400 hover:underline"
+                      className="text-[11px] font-medium text-[#0a84ff] hover:underline"
                     >
-                      {showRawDirectIp ? 'Redact' : 'Reveal locally'}
+                      {showRawDirectIp ? 'Hide' : 'Reveal'}
                     </button>
                   </div>
-                  <div className="mono-nums mt-1 text-base font-semibold text-zinc-200">
+                  <div className="mono-nums mt-1.5 text-[18px] font-semibold text-[#d1d1d6]">
                     {showRawDirectIp && ipComparison.directIpRaw
                       ? ipComparison.directIpRaw
                       : ipComparison.directIpRedacted}
                   </div>
-                  <div className="mono-nums mt-1 text-[11px] text-zinc-500">
-                    {ipComparison.directLatencyMs}ms direct
+                  <div className="mono-nums mt-1 text-[11px] text-[#8e8e93]">
+                    {ipComparison.directLatencyMs} ms direct
                   </div>
                 </div>
               </div>
-              <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2 text-xs">
-                <span className="text-zinc-400">
-                  Echo service: <code className="mono-nums text-zinc-300">{ipComparison.echoService}</code>
-                </span>
-                <span className={ipComparison.ipsDiffer ? 'font-semibold text-emerald-400' : 'font-semibold text-rose-400'}>
+              <div className="apple-inset flex items-center justify-between px-4 py-2.5 text-xs">
+                <span className="mono-nums text-[#8e8e93]">{ipComparison.echoService}</span>
+                <span
+                  className={
+                    ipComparison.ipsDiffer
+                      ? 'font-semibold text-[#30d158]'
+                      : 'font-semibold text-[#ff453a]'
+                  }
+                >
                   {ipComparison.ipsDiffer ? 'IPs Differ · PASS' : 'IPs Match · FAIL'}
                 </span>
               </div>
             </div>
           ) : (
-            <div className="apple-inset mt-4 px-4 py-6 text-center text-xs text-zinc-500">
-              Connect Nym and click <strong>Run Echo IP Proof</strong> to verify the external IP seen through Nym differs from your direct IP (auto-redacted on export).
+            <div className="apple-inset mt-6 px-5 py-8 text-center text-[13px] text-[#86868b]">
+              Connect Nym above and click <strong>Run Echo Check</strong> to prove your visible IP changes through Nym.
             </div>
           )}
         </div>
 
-        {/* Part 3: Fail-Closed Bypass Proof */}
-        <div className="apple-card p-5">
-          <div className="flex items-center justify-between gap-2">
+        {/* Fail-Closed Bypass Proof */}
+        <div className="apple-card p-7">
+          <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-indigo-400">Part 3</div>
-              <h3 className="mt-0.5 text-[15px] font-semibold text-zinc-100">Fail-Closed Bypass Prevention</h3>
+              <h3 className="text-[18px] font-semibold tracking-[-0.025em] text-[#f5f5f7]">
+                Fail-Closed Bypass Proof
+              </h3>
+              <p className="mt-0.5 text-xs text-[#86868b]">Verifies zero clearnet RPC fallback</p>
             </div>
             <button
               type="button"
               onClick={handleBypassTest}
               disabled={busyStep !== null}
-              className="apple-btn-ghost text-xs"
+              className="apple-btn-ghost min-h-[36px] px-3.5 py-1.5 text-xs"
             >
               {busyStep === 'bypass' ? 'Testing…' : 'Trigger Leak Test'}
             </button>
           </div>
 
           {bypassChecks.length > 0 ? (
-            <div className="mt-4 space-y-2.5">
+            <div className="apple-group mt-6 divide-y divide-white/[0.06]">
               {bypassChecks.map((b, i) => (
-                <div
-                  key={i}
-                  className={`rounded-2xl border p-3.5 text-xs ${
-                    b.blocked
-                      ? 'border-emerald-500/30 bg-emerald-500/[0.07]'
-                      : 'border-rose-500/40 bg-rose-500/10'
-                  }`}
-                >
+                <div key={i} className="p-4 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-zinc-100">{b.mechanism}</span>
-                    <span className={b.blocked ? 'font-bold text-emerald-400' : 'font-bold text-rose-400'}>
-                      {b.blocked ? 'BLOCKED · PASS' : 'LEAKED · FAIL'}
+                    <span className="font-semibold text-[#f5f5f7]">{b.mechanism}</span>
+                    <span
+                      className={
+                        b.blocked
+                          ? 'rounded-full bg-[#30d158]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#30d158]'
+                          : 'rounded-full bg-[#ff453a]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#ff6961]'
+                      }
+                    >
+                      {b.blocked ? 'Blocked · PASS' : 'Leaked · FAIL'}
                     </span>
                   </div>
-                  <div className="mono-nums mt-1 break-all text-[11px] text-zinc-400">{b.observedError}</div>
+                  <div className="mono-nums mt-1.5 break-all text-[11px] text-[#8e8e93]">
+                    {b.observedError}
+                  </div>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="apple-inset mt-4 px-4 py-6 text-center text-xs text-zinc-500">
-              Click <strong>Trigger Leak Test</strong> to attempt a direct clearnet BSC RPC fetch and a Kill-Switch RPC call — proving hard fail-closed enforcement.
+            <div className="apple-inset mt-6 px-5 py-8 text-center text-[13px] text-[#86868b]">
+              Click <strong>Trigger Leak Test</strong> to attempt a direct clearnet BSC fetch and Kill-Switch call.
             </div>
           )}
 
           {leakEvents.length > 0 && (
-            <div className="mt-3 text-[11px] text-zinc-400">
-              Total intercepted leak attempts this session:{' '}
-              <strong className="mono-nums text-emerald-400">{leakEvents.length}</strong>
+            <div className="mt-3 text-xs text-[#8e8e93]">
+              Intercepted leak attempts this session:{' '}
+              <strong className="mono-nums text-[#30d158]">{leakEvents.length}</strong>
             </div>
           )}
         </div>
       </div>
 
-      {/* Part 4: Latency Benchmarks */}
-      <div className="apple-card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Part 4: 4-Flow Latency Table */}
+      <div className="apple-card p-7 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Part 4</div>
-            <h3 className="mt-0.5 text-[15px] font-semibold text-zinc-100">
-              BNB Chain Mixnet Latency Benchmark (4 Real Flows)
+            <h3 className="text-[18px] font-semibold tracking-[-0.025em] text-[#f5f5f7]">
+              4-Flow BNB Chain Latency Comparison
             </h3>
+            <p className="mt-0.5 text-xs text-[#86868b]">
+              Live Mixnet timings alongside verified CLI direct baselines (browser direct RPC stays CSP-blocked)
+            </p>
           </div>
           <button
             type="button"
             onClick={handleLatencyBenchmark}
             disabled={tunnelStatus !== 'ready' || busyStep !== null}
-            className="apple-btn-ghost text-xs"
+            className="apple-btn-ghost min-h-[36px] px-4 py-1.5 text-xs"
           >
-            {busyStep === 'latency' ? 'Benchmarking 4 Flows…' : 'Benchmark 4 Live BNB Flows'}
+            {busyStep === 'latency' ? 'Benchmarking…' : 'Benchmark 4 Flows'}
           </button>
         </div>
 
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-xs">
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full text-left text-[13px]">
             <thead>
-              <tr className="border-b border-white/[0.08] text-[#8e8e93]">
-                <th className="pb-2.5 pr-4 font-medium">BNB Flow</th>
-                <th className="pb-2.5 pr-4 font-medium">JSON-RPC Method</th>
-                <th className="pb-2.5 pr-4 font-medium">With Mixnet (Live)</th>
-                <th className="pb-2.5 pr-4 font-medium">Without Mixnet (CLI Baseline)</th>
-                <th className="pb-2.5 pr-4 font-medium">Mixnet Overhead</th>
-                <th className="pb-2.5 font-medium">Live Output</th>
+              <tr className="border-b border-white/[0.08] text-xs text-[#8e8e93]">
+                <th className="pb-3 pr-4 font-medium">BNB Flow</th>
+                <th className="pb-3 pr-4 font-medium">RPC Method</th>
+                <th className="pb-3 pr-4 font-medium">With Mixnet</th>
+                <th className="pb-3 pr-4 font-medium">Without Mixnet (CLI)</th>
+                <th className="pb-3 pr-4 font-medium">Delta</th>
+                <th className="pb-3 font-medium">Live Result</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.05]">
+            <tbody className="divide-y divide-white/[0.06]">
               {benchmarks.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-[#8e8e93]">
-                    Connect Nym and click <strong>Benchmark 4 Live BNB Flows</strong> to compare live Mixnet latency against verified direct RPC baselines (browser clearnet RPC stays physically CSP-blocked).
+                  <td colSpan={6} className="py-8 text-center text-[13px] text-[#86868b]">
+                    Connect Nym above and run <strong>Benchmark 4 Flows</strong> to measure live BSC Testnet timings.
                   </td>
                 </tr>
               ) : (
@@ -397,16 +401,16 @@ export function RoutingReportPanel({
                   const delta = cliDirect !== null ? b.mixnetMs - cliDirect : null;
                   return (
                     <tr key={b.flowName} className="text-[#f5f5f7]">
-                      <td className="py-3 pr-4 font-medium">{b.flowName}</td>
-                      <td className="mono-nums py-3 pr-4 text-[#a1a1a6]">{b.rpcMethod}</td>
-                      <td className="mono-nums py-3 pr-4 font-semibold text-[#30d158]">{b.mixnetMs} ms</td>
-                      <td className="mono-nums py-3 pr-4 text-[#a1a1a6]">
-                        {cliDirect !== null ? `${cliDirect} ms (CLI · Browser CSP-Blocked)` : 'Blocked by CSP'}
+                      <td className="py-3.5 pr-4 font-medium">{b.flowName}</td>
+                      <td className="mono-nums py-3.5 pr-4 text-xs text-[#a1a1a6]">{b.rpcMethod}</td>
+                      <td className="mono-nums py-3.5 pr-4 font-semibold text-[#30d158]">{b.mixnetMs} ms</td>
+                      <td className="mono-nums py-3.5 pr-4 text-xs text-[#a1a1a6]">
+                        {cliDirect !== null ? `${cliDirect} ms` : 'CSP Blocked'}
                       </td>
-                      <td className="mono-nums py-3 pr-4 text-[#ff9f0a]">
+                      <td className="mono-nums py-3.5 pr-4 text-xs text-[#ffd60a]">
                         {delta !== null ? `${delta >= 0 ? '+' : ''}${delta} ms` : '—'}
                       </td>
-                      <td className="mono-nums py-3 text-[#d1d1d6]">{b.sampleOutput ?? 'PASS'}</td>
+                      <td className="mono-nums py-3.5 text-xs text-[#d1d1d6]">{b.sampleOutput ?? 'PASS'}</td>
                     </tr>
                   );
                 })
@@ -417,43 +421,44 @@ export function RoutingReportPanel({
       </div>
 
       {/* Part 1: Outbound Flow Inventory & Honest Threat Model */}
-      <div className="apple-card p-5">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">Part 1 &amp; Threat Model</div>
-        <h3 className="mt-0.5 text-[15px] font-semibold text-zinc-100">
-          Complete Outbound Flow Inventory (Including Disclosed Clearnet Exceptions)
+      <div className="apple-card p-7 sm:p-8">
+        <h3 className="text-[18px] font-semibold tracking-[-0.025em] text-[#f5f5f7]">
+          Outbound Flow Inventory &amp; Threat Model
         </h3>
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-xs">
+        <p className="mt-1 text-xs text-[#86868b]">
+          Every network destination classified honestly, including required Nym bootstrap clearnet exceptions.
+        </p>
+
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full text-left text-[13px]">
             <thead>
-              <tr className="border-b border-white/[0.08] text-zinc-500">
-                <th className="pb-2.5 pr-4 font-medium">Flow</th>
-                <th className="pb-2.5 pr-4 font-medium">Destination</th>
-                <th className="pb-2.5 pr-4 font-medium">Route</th>
-                <th className="pb-2.5 font-medium">Purpose / Clearnet Exception</th>
+              <tr className="border-b border-white/[0.08] text-xs text-[#8e8e93]">
+                <th className="pb-3 pr-4 font-medium">Flow</th>
+                <th className="pb-3 pr-4 font-medium">Destination</th>
+                <th className="pb-3 pr-4 font-medium">Route</th>
+                <th className="pb-3 font-medium">Explanation</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.05]">
+            <tbody className="divide-y divide-white/[0.06]">
               {outboundFlows.map((f) => (
-                <tr key={f.flow} className="align-top text-zinc-300">
-                  <td className="py-3 pr-4 font-medium text-zinc-100">{f.flow}</td>
-                  <td className="mono-nums py-3 pr-4 text-[11px] text-zinc-400">{f.destination}</td>
-                  <td className="py-3 pr-4">
+                <tr key={f.flow} className="align-top text-[#d1d1d6]">
+                  <td className="py-3.5 pr-4 font-medium text-[#f5f5f7]">{f.flow}</td>
+                  <td className="mono-nums py-3.5 pr-4 text-[11.5px] text-[#a1a1a6]">{f.destination}</td>
+                  <td className="py-3.5 pr-4">
                     <span
-                      className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                      className={`inline-block rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${
                         f.route === 'mixnet'
-                          ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                          : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                          ? 'bg-[#30d158]/15 text-[#30d158]'
+                          : 'bg-[#ff9f0a]/15 text-[#ffd60a]'
                       }`}
                     >
-                      {f.route === 'mixnet' ? 'MIXNET' : 'CLEARNET EXCEPTION'}
+                      {f.route === 'mixnet' ? 'Mixnet' : 'Clearnet Exception'}
                     </span>
                   </td>
-                  <td className="py-3 text-zinc-400">
+                  <td className="py-3.5 text-xs text-[#a1a1a6]">
                     {f.purpose}
                     {f.exceptionReason && (
-                      <div className="mt-0.5 text-[11px] text-amber-300/80">
-                        Disclosed exception: {f.exceptionReason}
-                      </div>
+                      <div className="mt-1 text-[11px] text-[#ffd60a]/90">{f.exceptionReason}</div>
                     )}
                   </td>
                 </tr>
@@ -462,24 +467,23 @@ export function RoutingReportPanel({
           </table>
         </div>
 
-        {/* Honest Threat Model */}
-        <div className="mt-5 grid gap-3 border-t border-white/[0.07] pt-4 sm:grid-cols-3">
-          <div className="apple-inset p-3.5">
-            <div className="text-xs font-semibold text-emerald-400">Protected by KrestGuard</div>
-            <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
-              Your IP address is hidden from BNB Chain RPC providers behind a 5-hop Nym Sphinx mixnet; TLS terminates end-to-end inside <code className="mono-nums">smolmix-wasm</code>; direct RPC fallback is blocked by CSP &amp; LeakGuard.
+        <div className="mt-6 grid gap-4 border-t border-white/[0.07] pt-6 sm:grid-cols-3">
+          <div className="apple-group p-4">
+            <div className="text-xs font-semibold text-[#30d158]">Protected</div>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#a1a1a6]">
+              IP address is hidden from BNB Chain RPC providers behind Nym&apos;s 5-hop Sphinx mixnet with end-to-end TLS and CSP fail-closed blocking.
             </p>
           </div>
-          <div className="apple-inset p-3.5">
-            <div className="text-xs font-semibold text-amber-300">Disclosed Clearnet Traffic</div>
-            <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
-              Nym topology discovery (<code className="mono-nums">validator.nymtech.net</code>) and the entry gateway <code className="mono-nums">wss://</code> connection remain clearnet by protocol design; the gateway sees your IP but never your RPC destinations.
+          <div className="apple-group p-4">
+            <div className="text-xs font-semibold text-[#ffd60a]">Disclosed Clearnet</div>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#a1a1a6]">
+              Nym directory discovery (<code className="mono-nums">validator.nymtech.net</code>) and entry gateway <code className="mono-nums">wss://</code> remain clearnet by protocol design.
             </p>
           </div>
-          <div className="apple-inset p-3.5">
-            <div className="text-xs font-semibold text-zinc-200">Not Claimed / Out of Scope</div>
-            <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
-              On-chain wallet addresses and transfer values remain public on BNB Chain. Nym reduces traffic-analysis correlation rather than promising absolute anonymity against a global passive adversary.
+          <div className="apple-group p-4">
+            <div className="text-xs font-semibold text-[#f5f5f7]">Out of Scope</div>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#a1a1a6]">
+              On-chain BNB addresses and transaction amounts remain public on the ledger. Nym mitigates network metadata linkage.
             </p>
           </div>
         </div>

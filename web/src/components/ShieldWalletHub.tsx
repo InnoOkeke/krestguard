@@ -61,8 +61,8 @@ export function ShieldWalletHub({
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'warn' | 'err'; text: string } | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [lastProbe, setLastProbe] = useState<{ block: string; ms: number } | null>(null);
+  const [showManualRpc, setShowManualRpc] = useState(false);
 
-  // Shielded tx test with existing wallet
   const [sendTo, setSendTo] = useState('');
   const [sendAmount, setSendAmount] = useState('0.0001');
   const [lastTxHash, setLastTxHash] = useState<Hex | null>(null);
@@ -72,7 +72,6 @@ export function ShieldWalletHub({
       setWallets(list);
       setSelectedWalletId((prev) => {
         if (prev && list.some((w) => w.id === prev)) return prev;
-        // Prefer Rabby / MetaMask / OKX if present
         const preferred = list.find((w) => /rabby|metamask|okx/i.test(w.name));
         return preferred?.id ?? list[0]?.id ?? '';
       });
@@ -97,7 +96,7 @@ export function ShieldWalletHub({
       await onRefreshBridge();
       setFeedback({
         kind: 'ok',
-        text: `Local Bridge switched to ${net.name} (Chain ${net.chainId}) without restarting Nym.`,
+        text: `Local Bridge switched to ${net.name} (Chain ${net.chainId}).`,
       });
     } catch (err) {
       setFeedback({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
@@ -116,8 +115,8 @@ export function ShieldWalletHub({
       setFeedback({
         kind: res.killSwitch ? 'warn' : 'ok',
         text: res.killSwitch
-          ? 'Bridge Kill-Switch ENGAGED — all Rabby / MetaMask / OKX RPC requests now hard-fail with HTTP 503 (zero clearnet fallback).'
-          : 'Bridge Kill-Switch disengaged — wallet traffic resumed through the 5-hop Nym mixnet.',
+          ? 'Bridge Kill-Switch engaged — all wallet RPC calls now hard-fail with HTTP 503.'
+          : 'Bridge Kill-Switch off — wallet RPC traffic resumed through the Nym mixnet.',
       });
     } catch (err) {
       setFeedback({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
@@ -131,23 +130,19 @@ export function ShieldWalletHub({
     if (!bridgeOnline) {
       setFeedback({
         kind: 'warn',
-        text: 'Start the Local Privacy Bridge in Step 1 first — Rabby/MetaMask checks http://127.0.0.1:8549 live before accepting the new RPC network.',
+        text: 'Start the Local Privacy Bridge first — Rabby/MetaMask validates http://127.0.0.1:8549 before adding the network.',
       });
       return;
     }
     setBusyAction('add');
     setFeedback(null);
     try {
-      // Ensure bridge matches selected BNB chain before wallet probes it
       if (bridgeHealth?.chain !== networkKey) {
         await setBridgeActiveChain(networkKey);
         await onRefreshBridge();
       }
       const res = await addShieldedBnbNetworkToWallet(selectedWallet.provider, networkKey);
-      setFeedback({
-        kind: res.status === 'added' ? 'ok' : 'warn',
-        text: res.message,
-      });
+      setFeedback({ kind: res.status === 'added' ? 'ok' : 'warn', text: res.message });
       await onRefreshBridge();
     } catch (err) {
       setFeedback({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
@@ -171,12 +166,12 @@ export function ShieldWalletHub({
         await onRefreshBridge();
         setFeedback({
           kind: 'ok',
-          text: `Connected ${selectedWallet.name} (${shortAddr(address)}). Balance queried strictly via Nym Bridge — watch the live telemetry feed on the right.`,
+          text: `Connected ${selectedWallet.name} (${shortAddr(address)}). Balance verified via Nym Bridge.`,
         });
       } else {
         setFeedback({
           kind: 'warn',
-          text: `Connected ${selectedWallet.name} (${shortAddr(address)}). Start the Local Privacy Bridge in Step 1 so all wallet traffic routes through Nym.`,
+          text: `Connected ${selectedWallet.name} (${shortAddr(address)}). Start the Local Bridge above so your wallet routes through Nym.`,
         });
       }
     } catch (err) {
@@ -199,7 +194,7 @@ export function ShieldWalletHub({
       await onRefreshBridge();
       setFeedback({
         kind: 'ok',
-        text: `Verified live Nym Bridge RPC: BNB block #${res.blockNumber.toString()} in ${res.latencyMs}ms (0 direct clearnet sockets).`,
+        text: `Nym Bridge verified — BNB Block #${res.blockNumber.toString()} in ${res.latencyMs}ms (0 direct sockets).`,
       });
     } catch (err) {
       setFeedback({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
@@ -213,7 +208,7 @@ export function ShieldWalletHub({
     if (net.readOnly) {
       setFeedback({
         kind: 'warn',
-        text: 'Mainnet test sends are disabled in this UI for safety. Switch to BSC Testnet or send directly from your shielded wallet.',
+        text: 'Test transfers are disabled on Mainnet RO. Switch to BSC Testnet or transact directly in your wallet.',
       });
       return;
     }
@@ -223,7 +218,7 @@ export function ShieldWalletHub({
       return;
     }
     if (!Number.isFinite(Number(sendAmount)) || Number(sendAmount) <= 0) {
-      setFeedback({ kind: 'err', text: 'Enter a valid positive tBNB amount.' });
+      setFeedback({ kind: 'err', text: 'Enter a valid positive amount.' });
       return;
     }
     setBusyAction('send');
@@ -240,7 +235,7 @@ export function ShieldWalletHub({
       await onRefreshBridge();
       setFeedback({
         kind: 'ok',
-        text: `Signed inside ${selectedWallet.name} and broadcast through your KrestGuard Nym Bridge!`,
+        text: `Signed inside ${selectedWallet.name} and broadcast through your Nym Bridge.`,
       });
     } catch (err) {
       setFeedback({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
@@ -253,133 +248,120 @@ export function ShieldWalletHub({
   const chainMismatch = bridgeOnline && bridgeHealth?.chain !== networkKey;
 
   return (
-    <div className="grid gap-5 lg:grid-cols-12 animate-fade-up">
-      {/* Left Column: Beginner-Friendly 2-Step Setup for Existing Wallets */}
-      <div className="space-y-5 lg:col-span-7">
-        {/* Step 1: KrestGuard Local Privacy Bridge */}
-        <div className="apple-card p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="grid gap-7 lg:grid-cols-12 animate-fade-up">
+      {/* Left: Unified Apple Setup Sheet */}
+      <div className="apple-card divide-y divide-white/[0.08] overflow-hidden lg:col-span-7">
+        {/* Step 1 — Local Bridge */}
+        <div className="p-7 sm:p-8">
+          <div className="flex items-start justify-between gap-4">
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
-                Step 1 · Keep Your Existing Wallet
-              </div>
-              <h2 className="mt-1 text-lg font-semibold tracking-[-0.025em] text-white">
-                Start KrestGuard Privacy Bridge
+              <h2 className="text-[20px] font-semibold tracking-[-0.025em] text-[#f5f5f7]">
+                1. Local Privacy Bridge
               </h2>
-              <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-                Keep your exact seed phrase, hardware wallet, and funds in <strong className="text-zinc-200">Rabby, MetaMask, or OKX Wallet</strong>. The local bridge runs on your own machine (<code className="mono-nums text-zinc-300">127.0.0.1:8549</code>) and forwards 100% of your wallet&apos;s BNB Chain RPC calls through the 5-hop Nym mixnet — with zero clearnet fallback.
+              <p className="mt-1.5 text-[14px] leading-relaxed text-[#86868b]">
+                Keep your seed phrase and assets in <span className="text-[#f5f5f7]">Rabby, MetaMask, or OKX</span>. Run the local bridge so every RPC call leaves through Nym.
               </p>
             </div>
             <span
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-semibold ${
                 bridgeOnline
                   ? bridgeKillSwitch
-                    ? 'border-rose-500/35 bg-rose-500/15 text-rose-300'
-                    : 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
-                  : 'border-white/10 bg-white/[0.04] text-zinc-400'
+                    ? 'bg-[#ff453a]/15 text-[#ff6961]'
+                    : 'bg-[#30d158]/15 text-[#30d158]'
+                  : 'bg-white/[0.07] text-[#a1a1a6]'
               }`}
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
                   bridgeOnline
                     ? bridgeKillSwitch
-                      ? 'bg-rose-400'
-                      : 'bg-emerald-400 animate-pulse'
-                    : 'bg-zinc-500'
+                      ? 'bg-[#ff453a]'
+                      : 'bg-[#30d158] animate-pulse'
+                    : 'bg-[#6e6e73]'
                 }`}
               />
-              {bridgeOnline ? (bridgeKillSwitch ? 'BRIDGE KILLED' : 'BRIDGE LIVE') : 'WAITING FOR BRIDGE'}
+              {bridgeOnline ? (bridgeKillSwitch ? 'Paused' : 'Live') : 'Offline'}
             </span>
           </div>
 
           {!bridgeOnline ? (
-            <div className="mt-5 space-y-3.5">
-              <div className="grid gap-2.5 sm:grid-cols-2">
+            <div className="mt-6 space-y-4">
+              <div className="flex flex-wrap gap-3">
                 <a
                   href="/downloads/Start-KrestGuard-Bridge.bat"
                   download="Start-KrestGuard-Bridge.bat"
-                  className="apple-btn-primary justify-between px-4 py-3 text-left"
+                  className="apple-btn-primary flex-1 min-w-[200px]"
                 >
-                  <span>
-                    <span className="block text-xs font-semibold">Windows 1-Click Launcher</span>
-                    <span className="block text-[10px] font-normal opacity-75">Start-KrestGuard-Bridge.bat</span>
-                  </span>
-                  <span className="text-xs">↓</span>
+                  Download for Windows (.bat)
                 </a>
                 <a
                   href="/downloads/Start-KrestGuard-Bridge.command"
                   download="Start-KrestGuard-Bridge.command"
-                  className="apple-btn-ghost justify-between px-4 py-3 text-left"
+                  className="apple-btn-ghost flex-1 min-w-[200px]"
                 >
-                  <span>
-                    <span className="block text-xs font-semibold text-zinc-100">macOS / Linux Launcher</span>
-                    <span className="block text-[10px] font-normal text-zinc-400">Start-KrestGuard-Bridge.command</span>
-                  </span>
-                  <span className="text-xs text-zinc-400">↓</span>
+                  Download for macOS / Linux
                 </a>
               </div>
 
-              <div className="apple-inset flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
-                <div className="min-w-0 text-xs text-zinc-400">
-                  Already cloned the repo? Run:{' '}
-                  <code className="mono-nums text-zinc-200">npm run proxy</code>
-                </div>
+              <div className="apple-group flex items-center justify-between gap-3 px-4 py-3 text-[13px]">
+                <span className="text-[#a1a1a6]">
+                  Or run from terminal: <code className="mono-nums text-[#f5f5f7]">npm run proxy</code>
+                </span>
                 <button
                   type="button"
                   onClick={() => copyValue('cmd', 'npm run proxy')}
-                  className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:bg-white/[0.08]"
+                  className="text-xs font-semibold text-[#0a84ff] hover:underline"
                 >
                   {copiedField === 'cmd' ? 'Copied' : 'Copy'}
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11.5px] text-[#8e8e93]">
-                <span>This page auto-detects your local bridge as soon as it starts.</span>
+              <div className="text-[13px] text-[#86868b]">
+                Prefer zero downloads right now?{' '}
                 <button
                   type="button"
                   onClick={onSwitchToPasskey}
-                  className="font-semibold text-[#0a84ff] hover:underline"
+                  className="font-medium text-[#0a84ff] hover:underline"
                 >
-                  No download right now? Create a Passkey Wallet →
+                  Open Passkey Vault →
                 </button>
               </div>
             </div>
           ) : (
-            <div className="mt-4 space-y-3">
-              <div className="grid gap-2.5 sm:grid-cols-3">
-                <div className="apple-inset px-3.5 py-2.5">
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Bridge Exit IP</div>
-                  <div className="mono-nums mt-0.5 text-xs font-semibold text-emerald-300">
+            <div className="mt-5 space-y-3">
+              <div className="apple-group grid grid-cols-3 divide-x divide-white/[0.07]">
+                <div className="px-4 py-3">
+                  <div className="text-[11px] text-[#8e8e93]">Exit IP</div>
+                  <div className="mono-nums mt-0.5 text-[13px] font-semibold text-[#30d158]">
                     {bridgeHealth?.mixnetExitIp ?? 'Verifying…'}
                   </div>
                 </div>
-                <div className="apple-inset px-3.5 py-2.5">
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Active Chain</div>
-                  <div className="mono-nums mt-0.5 text-xs font-semibold text-zinc-100">
-                    Chain {bridgeHealth?.chainId} ({bridgeHealth?.chain === 'bscMainnet' ? 'Mainnet' : 'Testnet'})
+                <div className="px-4 py-3">
+                  <div className="text-[11px] text-[#8e8e93]">Network</div>
+                  <div className="mono-nums mt-0.5 text-[13px] font-semibold text-[#f5f5f7]">
+                    Chain {bridgeHealth?.chainId}
                   </div>
                 </div>
-                <div className="apple-inset px-3.5 py-2.5">
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Direct RPC Sockets</div>
-                  <div className="mono-nums mt-0.5 text-xs font-semibold text-emerald-400">
-                    {bridgeHealth?.directRpcBypassSockets ?? 0} (Verified)
+                <div className="px-4 py-3">
+                  <div className="text-[11px] text-[#8e8e93]">Direct Leaks</div>
+                  <div className="mono-nums mt-0.5 text-[13px] font-semibold text-[#30d158]">
+                    {bridgeHealth?.directRpcBypassSockets ?? 0} sockets
                   </div>
                 </div>
               </div>
 
               {chainMismatch && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#ff9f0a]/30 bg-[#ff9f0a]/10 px-4 py-3 text-xs text-[#ffd60a]">
                   <span>
-                    Bridge is on <strong>Chain {bridgeHealth?.chainId}</strong>, while the page is on{' '}
-                    <strong>{net.shortName}</strong>.
+                    Bridge is on Chain {bridgeHealth?.chainId} · Page is on {net.shortName}
                   </span>
                   <button
                     type="button"
                     onClick={handleSyncBridgeChain}
                     disabled={busyAction !== null}
-                    className="rounded-lg border border-amber-400/40 bg-amber-500/20 px-3 py-1 text-[11px] font-semibold text-amber-100 hover:bg-amber-500/30"
+                    className="rounded-full bg-[#ff9f0a] px-3.5 py-1 text-xs font-semibold text-black"
                   >
-                    {busyAction === 'chain' ? 'Switching…' : `Switch Bridge to ${net.shortName}`}
+                    {busyAction === 'chain' ? 'Switching…' : `Sync to ${net.shortName}`}
                   </button>
                 </div>
               )}
@@ -387,32 +369,28 @@ export function ShieldWalletHub({
           )}
         </div>
 
-        {/* Step 2: 1-Click Add to Rabby / MetaMask / OKX */}
-        <div className="apple-card p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+        {/* Step 2 — Connect & Shield Existing Wallet */}
+        <div className="p-7 sm:p-8">
+          <div className="flex items-start justify-between gap-4">
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#0a84ff]">
-                Step 2 · Zero Manual RPC Typing
-              </div>
-              <h2 className="mt-1 text-lg font-semibold tracking-[-0.025em] text-white">
-                Shield Your Installed Browser Wallet
+              <h2 className="text-[20px] font-semibold tracking-[-0.025em] text-[#f5f5f7]">
+                2. Connect Your Wallet
               </h2>
-              <p className="mt-1 text-xs leading-relaxed text-[#a1a1a6]">
-                KrestGuard detects installed wallets via <strong className="text-[#f5f5f7]">EIP-6963</strong> and configures your Nym-protected BNB Chain RPC in one click via <code className="mono-nums text-[#d1d1d6]">wallet_addEthereumChain</code>.
+              <p className="mt-1.5 text-[14px] leading-relaxed text-[#86868b]">
+                Select your installed extension and add KrestGuard&apos;s private BNB RPC in one click.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setScanTick((n) => n + 1)}
-              className="apple-btn-ghost min-h-[34px] px-3 py-1 text-xs"
+              className="text-xs font-semibold text-[#0a84ff] hover:underline"
             >
-              Rescan Wallets
+              Rescan
             </button>
           </div>
 
           {wallets.length > 0 ? (
-            <div className="mt-4 space-y-4">
-              {/* Detected wallet selector pills */}
+            <div className="mt-5 space-y-5">
               <div className="flex flex-wrap gap-2">
                 {wallets.map((w) => {
                   const active = selectedWallet?.id === w.id;
@@ -421,10 +399,10 @@ export function ShieldWalletHub({
                       key={w.id}
                       type="button"
                       onClick={() => setSelectedWalletId(w.id)}
-                      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-medium transition ${
+                      className={`inline-flex items-center gap-2.5 rounded-full border px-4 py-2 text-[13.5px] font-medium transition ${
                         active
-                          ? 'border-[#30d158]/50 bg-[#30d158]/15 text-white'
-                          : 'border-white/[0.09] bg-white/[0.04] text-[#d1d1d6] hover:border-white/20 hover:bg-white/[0.08]'
+                          ? 'border-white/30 bg-white/[0.12] text-white'
+                          : 'border-white/[0.08] bg-[#1c1c1e] text-[#a1a1a6] hover:text-white'
                       }`}
                     >
                       {w.icon ? (
@@ -439,7 +417,7 @@ export function ShieldWalletHub({
                 })}
               </div>
 
-              <div className="flex flex-wrap gap-2.5">
+              <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
                   onClick={handleConnectWallet}
@@ -447,9 +425,9 @@ export function ShieldWalletHub({
                   className="apple-btn-primary"
                 >
                   {busyAction === 'connect'
-                    ? 'Waiting for Wallet Popup…'
+                    ? 'Approve in Wallet…'
                     : connectedAddr
-                      ? `Connected: ${shortAddr(connectedAddr)}`
+                      ? `Connected · ${shortAddr(connectedAddr)}`
                       : `Connect ${selectedWallet?.name ?? 'Wallet'}`}
                 </button>
                 <button
@@ -458,314 +436,268 @@ export function ShieldWalletHub({
                   disabled={!selectedWallet || busyAction !== null}
                   className="apple-btn-emerald"
                 >
-                  {busyAction === 'add'
-                    ? 'Opening Wallet…'
-                    : `Add Nym ${net.shortName} RPC`}
+                  {busyAction === 'add' ? 'Opening Wallet…' : `Add Nym ${net.shortName} RPC`}
                 </button>
               </div>
             </div>
           ) : (
-            <div className="apple-inset mt-4 p-4 text-xs text-[#a1a1a6]">
-              <div className="font-semibold text-[#f5f5f7]">No browser wallet extension detected yet.</div>
-              <p className="mt-1 leading-relaxed">
-                If Rabby, MetaMask, or OKX is installed, unlock it and click <strong>Rescan Wallets</strong> above — or open the biometric{' '}
-                <button
-                  type="button"
-                  onClick={onSwitchToPasskey}
-                  className="font-semibold text-[#0a84ff] hover:underline"
-                >
-                  Passkey Wallet
-                </button>{' '}
-                to use KrestGuard right now with FaceID / TouchID / Windows Hello.
-              </p>
+            <div className="apple-group mt-5 p-4 text-[13.5px] text-[#a1a1a6]">
+              No wallet extension detected. Unlock Rabby, MetaMask, or OKX and click{' '}
+              <button
+                type="button"
+                onClick={() => setScanTick((n) => n + 1)}
+                className="font-semibold text-[#0a84ff] hover:underline"
+              >
+                Rescan
+              </button>
+              , or use{' '}
+              <button
+                type="button"
+                onClick={onSwitchToPasskey}
+                className="font-semibold text-[#0a84ff] hover:underline"
+              >
+                Passkey Vault
+              </button>
+              .
             </div>
           )}
 
-          {/* Immediate inline feedback right inside Step 2 so user never misses an error or confirmation */}
           {feedback && (
             <div
-              className={`mt-4 rounded-2xl border px-4 py-3 text-xs ${
+              className={`mt-4 rounded-2xl px-4 py-3 text-[13px] ${
                 feedback.kind === 'ok'
-                  ? 'border-[#30d158]/35 bg-[#30d158]/10 text-[#d1fae5]'
+                  ? 'bg-[#30d158]/15 text-[#7ef09b]'
                   : feedback.kind === 'warn'
-                    ? 'border-[#ff9f0a]/35 bg-[#ff9f0a]/10 text-[#ffd60a]'
-                    : 'border-[#ff453a]/35 bg-[#ff453a]/10 text-[#ff6961]'
+                    ? 'bg-[#ff9f0a]/15 text-[#ffd60a]'
+                    : 'bg-[#ff453a]/15 text-[#ff6961]'
               }`}
             >
               {feedback.text}
             </div>
           )}
 
-          {/* Quick manual RPC reference for Rabby / MetaMask Custom RPC */}
-          <div className="apple-inset mt-4 grid gap-2 p-3.5 text-[11px] sm:grid-cols-3">
-            <div className="flex items-center justify-between gap-2 sm:col-span-2">
-              <div className="min-w-0">
-                <div className="text-zinc-500">Custom RPC URL (if editing manually)</div>
-                <div className="mono-nums truncate font-semibold text-zinc-200">{BRIDGE_BASE_URL}</div>
+          {/* Clean progressive disclosure for manual RPC copy */}
+          <div className="mt-4">
+            <button
+              type="button"
+              onClick={() => setShowManualRpc((v) => !v)}
+              className="text-xs font-medium text-[#8e8e93] hover:text-[#f5f5f7]"
+            >
+              {showManualRpc ? 'Hide manual RPC details' : 'Need manual Custom RPC details?'}
+            </button>
+            {showManualRpc && (
+              <div className="apple-group mt-3 flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
+                <div>
+                  <span className="text-[#8e8e93]">RPC: </span>
+                  <code className="mono-nums text-[#f5f5f7]">{BRIDGE_BASE_URL}</code>
+                  <span className="ml-3 text-[#8e8e93]">Chain ID: </span>
+                  <code className="mono-nums text-[#f5f5f7]">{net.chainId}</code>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copyValue('rpc', BRIDGE_BASE_URL)}
+                  className="font-semibold text-[#0a84ff] hover:underline"
+                >
+                  {copiedField === 'rpc' ? 'Copied' : 'Copy URL'}
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => copyValue('rpc', BRIDGE_BASE_URL)}
-                className="shrink-0 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] font-medium text-zinc-300 hover:bg-white/[0.08]"
-              >
-                {copiedField === 'rpc' ? 'Copied' : 'Copy'}
-              </button>
-            </div>
-            <div>
-              <div className="text-zinc-500">Chain ID / Symbol</div>
-              <div className="mono-nums font-semibold text-zinc-200">
-                {net.chainId} · {net.nativeSymbol}
-              </div>
-            </div>
+            )}
           </div>
         </div>
 
-        {/* Step 3: Connected Existing Wallet Verification & Live Test Tx */}
-        <div className="apple-card p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Step 3 — Connected Wallet Verification & Transfer */}
+        <div className="p-7 sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
-                Step 3 · Verify End-to-End Privacy
-              </div>
-              <h3 className="mt-0.5 text-[15px] font-semibold tracking-[-0.02em] text-white">
-                Live Shielded Wallet Check &amp; Test Broadcast
-              </h3>
+              <h2 className="text-[20px] font-semibold tracking-[-0.025em] text-[#f5f5f7]">
+                3. Verify &amp; Transact Privately
+              </h2>
+              <p className="mt-1 text-[13.5px] text-[#86868b]">
+                {lastProbe
+                  ? `Verified Block #${lastProbe.block} in ${lastProbe.ms}ms via Nym.`
+                  : 'Test live RPC routing or send a shielded test transfer.'}
+              </p>
             </div>
             <button
               type="button"
               onClick={handleProbeBridge}
               disabled={!bridgeOnline || bridgeKillSwitch || busyAction !== null}
-              className="apple-btn-ghost text-xs"
+              className="apple-btn-ghost min-h-[38px] px-4 py-1.5 text-xs"
             >
-              {busyAction === 'probe' ? 'Probing via Nym…' : 'Verify Bridge RPC Now'}
+              {busyAction === 'probe' ? 'Testing…' : 'Test Bridge RPC'}
             </button>
           </div>
 
-          {connectedAddr ? (
-            <div className="mt-4 space-y-4">
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="apple-inset px-3.5 py-2.5">
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Shielded Wallet</div>
-                  <div className="mt-0.5 text-xs font-semibold text-zinc-100">{selectedWallet?.name}</div>
-                  <div className="mono-nums text-[11px] text-zinc-400">{shortAddr(connectedAddr)}</div>
+          {connectedAddr && (
+            <div className="mt-5 space-y-4">
+              <div className="apple-wallet-card p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-[#a1a1a6]">{selectedWallet?.name}</span>
+                  <span className="mono-nums text-xs text-[#30d158]">
+                    Chain {connectedChainId ?? '—'}
+                  </span>
                 </div>
-                <div className="apple-inset px-3.5 py-2.5">
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Balance (via Nym)</div>
-                  <div className="mono-nums mt-0.5 text-sm font-semibold text-white">
-                    {walletBalance !== null ? `${walletBalance} ${net.nativeSymbol}` : '—'}
-                  </div>
+                <div className="mono-nums mt-2 text-3xl font-semibold tracking-[-0.03em] text-white">
+                  {walletBalance !== null ? `${walletBalance} ${net.nativeSymbol}` : '—'}
                 </div>
-                <div className="apple-inset px-3.5 py-2.5">
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Wallet Chain ID</div>
-                  <div className="mono-nums mt-0.5 text-xs font-semibold text-emerald-300">
-                    {connectedChainId ?? '—'}{' '}
-                    {connectedChainId === net.chainId ? '· Matched' : `(Switch to ${net.chainId})`}
-                  </div>
-                </div>
+                <div className="mono-nums mt-1.5 text-xs text-[#8e8e93]">{connectedAddr}</div>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-[11px] font-medium text-zinc-400">
-                    Recipient (blank = self-transfer test)
-                  </label>
                   <input
                     type="text"
                     value={sendTo}
                     onChange={(e) => setSendTo(e.target.value)}
-                    placeholder={connectedAddr}
+                    placeholder="Recipient 0x… (blank for self-test)"
                     className="apple-input mono-nums text-xs"
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block text-[11px] font-medium text-zinc-400">
-                    Amount ({net.nativeSymbol})
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    min="0"
-                    value={sendAmount}
-                    onChange={(e) => setSendAmount(e.target.value)}
-                    className="apple-input mono-nums text-xs"
-                  />
-                </div>
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  value={sendAmount}
+                  onChange={(e) => setSendAmount(e.target.value)}
+                  className="apple-input mono-nums text-xs"
+                />
               </div>
 
               <button
                 type="button"
                 onClick={handleSendShieldedTx}
                 disabled={net.readOnly || busyAction !== null}
-                className="apple-btn-emerald w-full"
+                className="apple-btn-blue w-full"
               >
                 {busyAction === 'send'
                   ? `Confirm in ${selectedWallet?.name}…`
                   : net.readOnly
-                    ? 'Test Send Disabled on Mainnet (Use Wallet Directly)'
-                    : `Sign in ${selectedWallet?.name} & Broadcast via Nym Bridge`}
+                    ? 'Mainnet Read-Only Mode'
+                    : `Send via ${selectedWallet?.name} + Nym`}
               </button>
 
               {lastTxHash && (
-                <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs">
-                  <div className="font-semibold text-emerald-300">Broadcast via Nym Mixnet Bridge</div>
-                  <a
-                    href={`${net.explorerUrl}/tx/${lastTxHash}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mono-nums mt-1 block break-all text-emerald-200 underline underline-offset-2"
-                  >
-                    {lastTxHash}
-                  </a>
-                </div>
+                <a
+                  href={`${net.explorerUrl}/tx/${lastTxHash}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mono-nums block rounded-2xl bg-[#30d158]/15 px-4 py-3 text-xs text-[#7ef09b] underline underline-offset-2"
+                >
+                  Confirmed on BscScan: {lastTxHash}
+                </a>
               )}
-            </div>
-          ) : (
-            <div className="apple-inset mt-4 px-4 py-5 text-xs text-zinc-400">
-              {lastProbe ? (
-                <div className="mono-nums text-emerald-300">
-                  Live Bridge Verified: BNB Block #{lastProbe.block} returned in {lastProbe.ms}ms via Nym Exit{' '}
-                  {bridgeHealth?.mixnetExitIp ?? ''}.
-                </div>
-              ) : (
-                <span>
-                  Connect your wallet in Step 2 (or click <strong>Verify Bridge RPC Now</strong>) to test live transactions routed through Nym.
-                </span>
-              )}
-            </div>
-          )}
-
-          {feedback && (
-            <div
-              className={`mt-4 rounded-xl border px-3.5 py-2.5 text-xs ${
-                feedback.kind === 'ok'
-                  ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200'
-                  : feedback.kind === 'warn'
-                    ? 'border-amber-500/35 bg-amber-500/10 text-amber-200'
-                    : 'border-rose-500/35 bg-rose-500/10 text-rose-200'
-              }`}
-            >
-              {feedback.text}
             </div>
           )}
         </div>
       </div>
 
-      {/* Right Column: Real-Time Bridge Control & Live Wallet RPC Telemetry */}
-      <div className="space-y-5 lg:col-span-5">
-        <div className="apple-card p-5">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-[15px] font-semibold tracking-[-0.02em] text-zinc-100">
-                Bridge Privacy Cockpit
-              </h3>
-              <p className="mt-0.5 text-xs text-zinc-400">
-                Controls your local Rabby / MetaMask / OKX Nym bridge live.
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <div className="apple-inset px-3 py-2.5">
-              <div className="text-[10px] text-zinc-500">Upstream BSC RPC</div>
-              <div className="mono-nums mt-0.5 truncate text-xs font-medium text-zinc-200">
-                {hostnameOf(bridgeHealth?.upstreamRpc)}
-              </div>
-            </div>
-            <div className="apple-inset px-3 py-2.5">
-              <div className="text-[10px] text-zinc-500">Wallet Calls via Nym</div>
-              <div className="mono-nums mt-0.5 text-xs font-semibold text-emerald-400">
-                {bridgeHealth?.routedRequests ?? 0} routed · {bridgeHealth?.blockedRequests ?? 0} blocked
-              </div>
-            </div>
-            <div className="apple-inset px-3 py-2.5">
-              <div className="text-[10px] text-zinc-500">Bootstrap Sockets</div>
-              <div className="mono-nums mt-0.5 text-xs font-medium text-zinc-300">
-                {bridgeTelemetry?.bootstrapClearnetSockets ?? 0} (Nym ingress)
-              </div>
-            </div>
-            <div className="apple-inset px-3 py-2.5">
-              <div className="text-[10px] text-zinc-500">Direct RPC Leaks</div>
-              <div className="mono-nums mt-0.5 text-xs font-semibold text-emerald-400">
-                {bridgeHealth ? `${bridgeHealth.directRpcBypassSockets} sockets · PASS` : '—'}
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={handleToggleBridgeKillSwitch}
-              disabled={!bridgeOnline || busyAction !== null}
-              className={`flex-1 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition disabled:opacity-45 ${
-                bridgeKillSwitch
-                  ? 'border border-emerald-500/40 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
-                  : 'border border-rose-500/35 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25'
-              }`}
-            >
-              {busyAction === 'kill'
-                ? 'Updating Bridge…'
-                : bridgeKillSwitch
-                  ? 'Resume Bridge Nym Routing'
-                  : 'Engage Bridge Kill-Switch'}
-            </button>
-          </div>
-          <p className="mt-2 text-[11px] text-zinc-500">
-            Flipping the Bridge Kill-Switch immediately returns HTTP <code className="mono-nums">503</code> to Rabby, MetaMask, OKX, Foundry, and AI agents so zero requests fall back to clearnet.
+      {/* Right: Apple Private Relay Control & Activity Sheet */}
+      <div className="space-y-6 lg:col-span-5">
+        <div className="apple-card p-7">
+          <h3 className="text-[18px] font-semibold tracking-[-0.025em] text-[#f5f5f7]">
+            Privacy Controls
+          </h3>
+          <p className="mt-1 text-[13px] text-[#86868b]">
+            Real-time controls for your local wallet bridge.
           </p>
+
+          {/* iOS Settings Grouped List */}
+          <div className="apple-group mt-5 divide-y divide-white/[0.06]">
+            <div className="flex items-center justify-between gap-4 px-4 py-3.5">
+              <div>
+                <div className="text-[14px] font-medium text-[#f5f5f7]">Fail-Closed Kill-Switch</div>
+                <div className="text-[12px] text-[#8e8e93]">
+                  Immediately freeze all wallet RPCs (HTTP 503)
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleToggleBridgeKillSwitch}
+                disabled={!bridgeOnline || busyAction !== null}
+                aria-label="Toggle Bridge Kill-Switch"
+                className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-35 ${
+                  bridgeKillSwitch ? 'bg-[#ff453a]' : 'bg-[#3a3a3c]'
+                }`}
+              >
+                <span
+                  className={`block h-6 w-6 rounded-full bg-white shadow transition-transform ${
+                    bridgeKillSwitch ? 'translate-x-5' : 'translate-x-0.5'
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between px-4 py-3 text-[13px]">
+              <span className="text-[#a1a1a6]">Active BSC Upstream</span>
+              <span className="mono-nums font-medium text-[#f5f5f7]">
+                {hostnameOf(bridgeHealth?.upstreamRpc)}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between px-4 py-3 text-[13px]">
+              <span className="text-[#a1a1a6]">Routed via Nym</span>
+              <span className="mono-nums font-semibold text-[#30d158]">
+                {bridgeHealth?.routedRequests ?? 0} calls
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between px-4 py-3 text-[13px]">
+              <span className="text-[#a1a1a6]">Direct Clearnet Leaks</span>
+              <span className="mono-nums font-semibold text-[#30d158]">
+                {bridgeHealth ? `${bridgeHealth.directRpcBypassSockets} sockets` : '—'}
+              </span>
+            </div>
+          </div>
         </div>
 
-        {/* Live Wallet-to-Nym Traffic Stream */}
-        <div className="apple-card p-5">
+        {/* Clean Apple Live Activity List */}
+        <div className="apple-card p-7">
           <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-semibold tracking-[-0.01em] text-zinc-100">
-                Live Existing-Wallet Traffic Stream
-              </h3>
-              <p className="text-[11px] text-zinc-500">
-                Every click inside Rabby, MetaMask, or OKX appears here in real time.
-              </p>
-            </div>
-            <span className="mono-nums text-[10px] text-zinc-500">
-              {bridgeOnline ? 'Polling 2.5s' : 'Offline'}
+            <h3 className="text-[18px] font-semibold tracking-[-0.025em] text-[#f5f5f7]">
+              Live Wallet Activity
+            </h3>
+            <span className="text-[12px] text-[#8e8e93]">
+              {bridgeOnline ? 'Live' : 'Waiting'}
             </span>
           </div>
 
-          <div className="mt-3 max-h-[340px] space-y-1.5 overflow-y-auto pr-1">
+          <div className="mt-4 max-h-[340px] space-y-2 overflow-y-auto pr-1">
             {!bridgeOnline ? (
-              <div className="apple-inset px-3.5 py-8 text-center text-xs text-zinc-500">
-                Start KrestGuard Privacy Bridge in Step 1 to watch live JSON-RPC calls from Rabby, MetaMask, OKX, or AI agents route through the Nym mixnet.
+              <div className="apple-inset px-4 py-8 text-center text-[13px] text-[#8e8e93]">
+                Start the local bridge to watch Rabby, MetaMask, or OKX traffic route through Nym.
               </div>
             ) : recentLogs.length === 0 ? (
-              <div className="apple-inset px-3.5 py-8 text-center text-xs text-zinc-500">
-                Bridge is live on <code className="mono-nums text-zinc-300">127.0.0.1:8549</code>. Open Rabby / MetaMask or click <strong>Verify Bridge RPC Now</strong> to see live mixnet packets.
+              <div className="apple-inset px-4 py-8 text-center text-[13px] text-[#8e8e93]">
+                Bridge connected. Open your wallet or click Test Bridge RPC to stream activity.
               </div>
             ) : (
-              recentLogs.slice(0, 20).map((entry, idx) => (
+              recentLogs.slice(0, 16).map((entry, idx) => (
                 <div
                   key={entry.id ?? `${entry.timestamp}-${idx}`}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.05] bg-white/[0.02] px-3 py-2 text-[11px]"
+                  className="apple-group flex items-center justify-between gap-3 px-4 py-2.5 text-xs"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
                       <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
-                          entry.route === 'mixnet'
-                            ? 'bg-emerald-500/15 text-emerald-300'
-                            : 'bg-rose-500/20 text-rose-300'
+                        className={`h-2 w-2 rounded-full ${
+                          entry.route === 'mixnet' ? 'bg-[#30d158]' : 'bg-[#ff453a]'
                         }`}
-                      >
-                        {entry.route}
+                      />
+                      <span className="mono-nums truncate font-medium text-[#f5f5f7]">
+                        {entry.method}
                       </span>
-                      <span className="mono-nums truncate font-medium text-zinc-200">{entry.method}</span>
                     </div>
-                    <div className="mono-nums mt-0.5 truncate text-[10px] text-zinc-500">
+                    <div className="mono-nums mt-0.5 truncate text-[11px] text-[#8e8e93]">
                       {entry.targetHost || hostnameOf(entry.targetUrl)}
-                      {entry.detail ? ` · ${entry.detail.slice(0, 56)}` : ''}
                     </div>
                   </div>
-                  <div className="mono-nums shrink-0 text-right">
-                    <div className={entry.ok ? 'text-zinc-200' : 'text-rose-400'}>{entry.latencyMs}ms</div>
-                  </div>
+                  <span
+                    className={`mono-nums shrink-0 font-medium ${
+                      entry.ok ? 'text-[#a1a1a6]' : 'text-[#ff6961]'
+                    }`}
+                  >
+                    {entry.latencyMs}ms
+                  </span>
                 </div>
               ))
             )}
