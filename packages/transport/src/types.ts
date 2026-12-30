@@ -85,6 +85,8 @@ export interface RoutingReportData {
 
 export interface KrestGuardTransportOptions {
   rpcUrl: string;
+  /** Optional ordered fallback RPC URLs tried strictly over Nym mixnet on timeout/5xx/429 (never clearnet). */
+  fallbackRpcUrls?: string[];
   /** Optional custom fetch function; defaults to @nymproject/mix-fetch mixFetch. */
   mixFetchFn: (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
   /** Must return true only when the Nym mix-tunnel is connected and ready. */
@@ -93,7 +95,7 @@ export interface KrestGuardTransportOptions {
   isKillSwitchActive?: () => boolean;
   /** Optional randomized delay (ms) to break cross-wallet simultaneous-burst timing correlation. */
   getJitterRangeMs?: () => [number, number];
-  /** Request timeout in milliseconds (default: 45000). */
+  /** Per-attempt request timeout in milliseconds (default: 22000). */
   timeoutMs?: number;
   /** Callback invoked on every routed or blocked RPC call. */
   onTelemetry?: (event: TelemetryEvent) => void;

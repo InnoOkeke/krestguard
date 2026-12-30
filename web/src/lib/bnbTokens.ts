@@ -17,6 +17,7 @@ export interface BnbNetworkConfig {
   shortName: string;
   nativeSymbol: string;
   rpcUrl: string;
+  fallbackRpcUrls: string[];
   rpcHost: string;
   explorerUrl: string;
   readOnly: boolean;
@@ -31,8 +32,12 @@ export const BNB_NETWORKS: Record<NetworkKey, BnbNetworkConfig> = {
     name: 'BNB Smart Chain Testnet',
     shortName: 'BSC Testnet',
     nativeSymbol: 'tBNB',
-    rpcUrl: 'https://bsc-testnet-rpc.publicnode.com',
-    rpcHost: 'bsc-testnet-rpc.publicnode.com',
+    rpcUrl: 'https://bsc-testnet-dataseed.bnbchain.org',
+    fallbackRpcUrls: [
+      'https://bsc-testnet-rpc.publicnode.com',
+      'https://bsc-testnet.drpc.org',
+    ],
+    rpcHost: 'bsc-testnet-dataseed.bnbchain.org',
     explorerUrl: 'https://testnet.bscscan.com',
     readOnly: false,
     chain: bscTestnet,
@@ -57,8 +62,9 @@ export const BNB_NETWORKS: Record<NetworkKey, BnbNetworkConfig> = {
     name: 'BNB Smart Chain Mainnet',
     shortName: 'BSC Mainnet (Read-Only)',
     nativeSymbol: 'BNB',
-    rpcUrl: 'https://bsc-rpc.publicnode.com',
-    rpcHost: 'bsc-rpc.publicnode.com',
+    rpcUrl: 'https://bsc-dataseed.bnbchain.org',
+    fallbackRpcUrls: ['https://bsc-rpc.publicnode.com'],
+    rpcHost: 'bsc-dataseed.bnbchain.org',
     explorerUrl: 'https://bscscan.com',
     readOnly: true,
     chain: bsc,
@@ -80,10 +86,12 @@ export const BNB_NETWORKS: Record<NetworkKey, BnbNetworkConfig> = {
 };
 
 export const ROUTED_RPC_HOSTS = [
+  'bsc-testnet-dataseed.bnbchain.org',
   'bsc-testnet-rpc.publicnode.com',
+  'bsc-testnet.drpc.org',
+  'bsc-dataseed.bnbchain.org',
   'bsc-rpc.publicnode.com',
   'data-seed-prebsc-1-s1.bnbchain.org',
-  'bsc-dataseed.bnbchain.org',
 ];
 
 export const BEP20_ABI = [

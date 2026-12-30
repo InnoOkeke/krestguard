@@ -17,12 +17,23 @@ const HOST = process.env.KRESTGUARD_HOST || '127.0.0.1';
 const CHAIN_MODE = process.env.KRESTGUARD_CHAIN === 'bscMainnet' ? 'bscMainnet' : 'bscTestnet';
 
 const DEFAULT_RPCS = {
-  bscTestnet: 'https://bsc-testnet-rpc.publicnode.com',
-  bscMainnet: 'https://bsc-rpc.publicnode.com',
+  bscTestnet: [
+    'https://bsc-testnet-dataseed.bnbchain.org',
+    'https://bsc-testnet-rpc.publicnode.com',
+    'https://bsc-testnet.drpc.org',
+  ],
+  bscMainnet: [
+    'https://bsc-dataseed.bnbchain.org',
+    'https://bsc-rpc.publicnode.com',
+  ],
 };
 
-const UPSTREAM_RPC = process.env.KRESTGUARD_RPC_URL || DEFAULT_RPCS[CHAIN_MODE];
-const UPSTREAM_HOST = new URL(UPSTREAM_RPC).hostname.toLowerCase();
+const UPSTREAM_RPCS = process.env.KRESTGUARD_RPC_URL
+  ? [process.env.KRESTGUARD_RPC_URL]
+  : DEFAULT_RPCS[CHAIN_MODE];
+let activeRpcIndex = 0;
+const UPSTREAM_RPC = UPSTREAM_RPCS[0];
+const UPSTREAM_HOSTS = new Set(UPSTREAM_RPCS.map((u) => new URL(u).hostname.toLowerCase()));
 
 let tunnelReady = false;
 let killSwitch = false;
@@ -41,7 +52,13 @@ diagnosticsChannel.subscribe('net.client.socket', (msg) => {
     bootstrapSockets.push(entry);
     return;
   }
-  if (host && (host === UPSTREAM_HOST || host.includes('bnbchain') || host.includes('publicnode'))) {
+  if (
+    host &&
+    (UPSTREAM_HOSTS.has(host) ||
+      host.includes('bnbchain') ||
+      host.includes('publicnode') ||
+      host.includes('drpc.org'))
+  ) {
     bypassSockets.push(entry);
     console.error(`[KrestGuard AUDIT WARNING] Direct clearnet socket detected to ${host}:${port}`);
   }
@@ -189,51 +206,72 @@ const server = http.createServer(async (req, res) => {
   }
 
   const t0 = performance.now();
-  try {
-    const upstream = await mixFetch(UPSTREAM_RPC, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: bodyText,
-      signal: AbortSignal.timeout(45_000),
-    });
-    const respText = await upstream.text();
-    const latencyMs = Math.round(performance.now() - t0);
+  let lastErrMsg = 'All upstream BNB RPCs failed over Nym mixnet';
+  for (let offset = 0; offset < UPSTREAM_RPCS.length; offset++) {
+    const idx = (activeRpcIndex + offset) % UPSTREAM_RPCS.length;
+    const candidateRpc = UPSTREAM_RPCS[idx];
+    const hasMore = offset < UPSTREAM_RPCS.length - 1;
+    try {
+      const upstream = await mixFetch(candidateRpc, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: bodyText,
+        signal: AbortSignal.timeout(22_000),
+      });
+      const respText = await upstream.text();
+      const latencyMs = Math.round(performance.now() - t0);
 
-    telemetry.push({
-      timestamp: new Date().toISOString(),
-      method: rpcMethod,
-      route: 'mixnet',
-      latencyMs,
-      ok: upstream.ok,
-      statusCode: upstream.status,
-    });
+      if (!upstream.ok && hasMore && (upstream.status === 403 || upstream.status === 408 || upstream.status === 429 || upstream.status >= 500)) {
+        lastErrMsg = `HTTP ${upstream.status} from ${candidateRpc}`;
+        console.warn(`[KrestGuard Proxy] ${lastErrMsg} — failing over via Nym`);
+        continue;
+      }
 
-    console.log(`[KrestGuard Proxy] MIXNET ${rpcMethod} -> ${upstream.status} (${latencyMs}ms)`);
-    res.writeHead(upstream.status, {
-      'content-type': 'application/json',
-      'access-control-allow-origin': '*',
-      'x-krestguard-route': 'nym-mixnet',
-      'x-krestguard-latency-ms': String(latencyMs),
-    });
-    res.end(respText);
-  } catch (err) {
-    const latencyMs = Math.round(performance.now() - t0);
-    const msg = err instanceof Error ? err.message : String(err);
-    telemetry.push({
-      timestamp: new Date().toISOString(),
-      method: rpcMethod,
-      route: 'mixnet',
-      latencyMs,
-      ok: false,
-      detail: msg,
-    });
-    console.error(`[KrestGuard Proxy] ERROR ${rpcMethod} (${latencyMs}ms): ${msg}`);
-    sendJson(res, 502, {
-      jsonrpc: '2.0',
-      id: rpcId,
-      error: { code: -32098, message: `Nym mixnet transport error: ${msg}` },
-    });
+      activeRpcIndex = idx;
+      telemetry.push({
+        timestamp: new Date().toISOString(),
+        method: rpcMethod,
+        targetUrl: candidateRpc,
+        route: 'mixnet',
+        latencyMs,
+        ok: upstream.ok,
+        statusCode: upstream.status,
+      });
+
+      console.log(`[KrestGuard Proxy] MIXNET ${rpcMethod} -> ${new URL(candidateRpc).hostname} ${upstream.status} (${latencyMs}ms)`);
+      res.writeHead(upstream.status, {
+        'content-type': 'application/json',
+        'access-control-allow-origin': '*',
+        'x-krestguard-route': 'nym-mixnet',
+        'x-krestguard-upstream': new URL(candidateRpc).hostname,
+        'x-krestguard-latency-ms': String(latencyMs),
+      });
+      res.end(respText);
+      return;
+    } catch (err) {
+      lastErrMsg = err instanceof Error ? err.message : String(err);
+      if (hasMore && !/ExitSilent|tunnel not ready/i.test(lastErrMsg)) {
+        console.warn(`[KrestGuard Proxy] ${candidateRpc} error (${lastErrMsg}) — retrying next RPC via Nym`);
+        continue;
+      }
+    }
   }
+
+  const latencyMs = Math.round(performance.now() - t0);
+  telemetry.push({
+    timestamp: new Date().toISOString(),
+    method: rpcMethod,
+    route: 'mixnet',
+    latencyMs,
+    ok: false,
+    detail: lastErrMsg,
+  });
+  console.error(`[KrestGuard Proxy] ERROR ${rpcMethod} (${latencyMs}ms): ${lastErrMsg}`);
+  sendJson(res, 502, {
+    jsonrpc: '2.0',
+    id: rpcId,
+    error: { code: -32098, message: `Nym mixnet transport error: ${lastErrMsg}` },
+  });
 });
 
 async function main() {

@@ -174,6 +174,9 @@ export function formatKrestGuardError(err: unknown): string {
     tunnelReadyFlag = false;
     return 'Nym exit gateway went silent (ExitSilent). Fail-closed blocked any clearnet fallback — click "Reconnect Fresh Nym Exit" above to pick a new exit node.';
   }
+  if (/operation timed out|TimeoutError|timed out|aborted due to timeout/i.test(msg)) {
+    return 'The current Nym exit node timed out reaching all BSC RPC endpoints. Fail-closed blocked clearnet fallback — retry once or click "Rotate Exit" above for a faster Nym exit node.';
+  }
   return msg;
 }
 
@@ -203,11 +206,12 @@ export async function getKrestGuardPublicClient(
   const { mixFetch } = await getNymModule();
   const transport = createKrestGuardTransport({
     rpcUrl: net.rpcUrl,
+    fallbackRpcUrls: net.fallbackRpcUrls,
     mixFetchFn: mixFetch,
     isTunnelReady: () => tunnelReadyFlag,
     isKillSwitchActive: () => killSwitchFlag,
     getJitterRangeMs: () => (callbacks.disableJitter || !jitterEnabledFlag ? [0, 0] : [220, 780]),
-    timeoutMs: 45_000,
+    timeoutMs: 22_000,
     onTelemetry: callbacks.onTelemetry,
     onBlocked: callbacks.onBlocked,
   });
@@ -322,9 +326,11 @@ export async function sendPrivateBnbTransfer(params: {
   const { mixFetch } = await getNymModule();
   const transport = createKrestGuardTransport({
     rpcUrl: net.rpcUrl,
+    fallbackRpcUrls: net.fallbackRpcUrls,
     mixFetchFn: mixFetch,
     isTunnelReady: () => tunnelReadyFlag,
     isKillSwitchActive: () => killSwitchFlag,
+    timeoutMs: 22_000,
     onTelemetry: params.onTelemetry,
     onBlocked: params.onBlocked,
   });
