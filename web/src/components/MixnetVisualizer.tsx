@@ -13,6 +13,7 @@ interface MixnetVisualizerProps {
   routedCount: number;
   blockedCount: number;
   onConnect: () => void;
+  onReconnectFresh: () => void;
   onToggleKillSwitch: () => void;
 }
 
@@ -36,6 +37,7 @@ export function MixnetVisualizer({
   routedCount,
   blockedCount,
   onConnect,
+  onReconnectFresh,
   onToggleKillSwitch,
 }: MixnetVisualizerProps) {
   const active = tunnelStatus === 'ready' && !killSwitch;
@@ -107,7 +109,15 @@ export function MixnetVisualizer({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {tunnelStatus !== 'ready' ? (
+          {tunnelStatus === 'error' ? (
+            <button
+              type="button"
+              onClick={onReconnectFresh}
+              className="apple-btn-emerald"
+            >
+              Reconnect Fresh Nym Exit
+            </button>
+          ) : tunnelStatus !== 'ready' ? (
             <button
               type="button"
               onClick={onConnect}
@@ -117,17 +127,27 @@ export function MixnetVisualizer({
               {tunnelStatus === 'connecting' ? 'Connecting to Nym…' : 'Connect Nym Mixnet'}
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={onToggleKillSwitch}
-              className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-                killSwitch
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30'
-                  : 'bg-rose-500/15 text-rose-300 border border-rose-500/35 hover:bg-rose-500/25'
-              }`}
-            >
-              {killSwitch ? 'Resume Mixnet Tunnel' : 'Engage Kill-Switch'}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={onReconnectFresh}
+                className="apple-btn-ghost text-xs"
+                title="Rotate to a fresh Nym IPR exit gateway"
+              >
+                Rotate Exit
+              </button>
+              <button
+                type="button"
+                onClick={onToggleKillSwitch}
+                className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                  killSwitch
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30'
+                    : 'bg-rose-500/15 text-rose-300 border border-rose-500/35 hover:bg-rose-500/25'
+                }`}
+              >
+                {killSwitch ? 'Resume Mixnet Tunnel' : 'Engage Kill-Switch'}
+              </button>
+            </>
           )}
         </div>
       </div>

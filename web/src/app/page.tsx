@@ -13,6 +13,8 @@ import {
   bootBrowserLeakGuard,
   connectMixnetTunnel,
   loadOrCreateLocalVault,
+  pollTunnelHealth,
+  reconnectFreshTunnel,
   setKillSwitchEnabled,
   type TunnelStatus,
   type VaultAccount,
@@ -71,6 +73,37 @@ export default function KrestGuardPage() {
       setTunnelError(err instanceof Error ? err.message : String(err));
     }
   }, []);
+
+  const handleTunnelFailed = useCallback((reason: string) => {
+    setTunnelStatus('error');
+    setTunnelError(reason);
+  }, []);
+
+  // Auto-connect when returning from "Reconnect Fresh Nym Exit" / "Rotate Exit"
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('autoconnect') === '1') {
+      url.searchParams.delete('autoconnect');
+      window.history.replaceState({}, '', url.toString());
+      void handleConnectTunnel();
+    }
+  }, [handleConnectTunnel]);
+
+  // Proactively monitor smolmix-wasm tunnel health (detects ExitSilent drops)
+  useEffect(() => {
+    if (tunnelStatus !== 'ready') return;
+    const timer = window.setInterval(async () => {
+      const health = await pollTunnelHealth();
+      if (!health.healthy) {
+        setTunnelStatus('error');
+        setTunnelError(
+          health.reason || 'Nym exit gateway went silent (ExitSilent). Click "Reconnect Fresh Nym Exit" to rotate.',
+        );
+      }
+    }, 6_000);
+    return () => window.clearInterval(timer);
+  }, [tunnelStatus]);
 
   const handleToggleKillSwitch = useCallback(() => {
     setKillSwitch((prev) => {
@@ -181,8 +214,17 @@ export default function KrestGuardPage() {
         </section>
 
         {tunnelError && (
-          <div className="rounded-2xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
-            <strong>Mixnet Tunnel Error (Fail-Closed):</strong> {tunnelError}
+          <div className="flex flex-col gap-3 rounded-2xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <strong>Mixnet Tunnel Notice (Fail-Closed):</strong> {tunnelError}
+            </div>
+            <button
+              type="button"
+              onClick={reconnectFreshTunnel}
+              className="apple-btn-emerald shrink-0 py-1.5 text-xs"
+            >
+              Reconnect Fresh Nym Exit
+            </button>
           </div>
         )}
 
@@ -197,6 +239,7 @@ export default function KrestGuardPage() {
           routedCount={routedCount}
           blockedCount={blockedCount}
           onConnect={handleConnectTunnel}
+          onReconnectFresh={reconnectFreshTunnel}
           onToggleKillSwitch={handleToggleKillSwitch}
         />
 
@@ -212,6 +255,7 @@ export default function KrestGuardPage() {
             onUpdateAccounts={setAccounts}
             onTelemetry={handleTelemetry}
             onBlocked={handleBlocked}
+            onTunnelFailed={handleTunnelFailed}
             onTransmittingChange={setIsTransmitting}
             recentTelemetry={telemetry}
           />
@@ -232,6 +276,7 @@ export default function KrestGuardPage() {
             leakEvents={leakEvents}
             onTelemetry={handleTelemetry}
             onBlocked={handleBlocked}
+            onTunnelFailed={handleTunnelFailed}
             onTransmittingChange={setIsTransmitting}
           />
         )}

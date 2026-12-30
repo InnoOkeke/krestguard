@@ -115,7 +115,11 @@ export async function connectMixnetTunnel(): Promise<{ bootMs: number }> {
     tunnelBootPromise = (async () => {
       const t0 = performance.now();
       const { setupMixTunnel } = await getNymModule();
-      await setupMixTunnel();
+      await setupMixTunnel({
+        iprMaxAttempts: 6,
+        iprAttemptTimeoutMs: 12_000,
+        connectTimeoutMs: 25_000,
+      });
       tunnelReadyFlag = true;
       return Math.round(performance.now() - t0);
     })().catch((err) => {
@@ -126,6 +130,62 @@ export async function connectMixnetTunnel(): Promise<{ bootMs: number }> {
   }
   const bootMs = await tunnelBootPromise;
   return { bootMs };
+}
+
+/**
+ * Polls the underlying smolmix-wasm tunnel state to detect decentralized exit drops
+ * (e.g. `Failed { reason: ExitSilent }`) proactively while fail-closed stays enforced.
+ */
+export async function pollTunnelHealth(): Promise<{ healthy: boolean; reason?: string }> {
+  if (!tunnelReadyFlag) return { healthy: false };
+  try {
+    const { getTunnelState } = await getNymModule();
+    const state = await getTunnelState();
+    if (state.state === 'ready') return { healthy: true };
+    if (state.state === 'failed') {
+      tunnelReadyFlag = false;
+      const kind = state.reason?.kind ?? 'exit_silent';
+      return {
+        healthy: false,
+        reason:
+          kind === 'exit_silent'
+            ? 'The selected Nym IPR exit gateway went silent (ExitSilent). Fail-closed kept your IP protected — reconnect for a fresh exit.'
+            : `Nym mixnet tunnel failed (${kind}). Reconnect for a fresh exit.`,
+      };
+    }
+    if (state.state === 'shutdown' || state.state === 'shutting_down') {
+      tunnelReadyFlag = false;
+      return { healthy: false, reason: 'Nym mixnet tunnel closed. Reconnect to resume.' };
+    }
+    return { healthy: true };
+  } catch {
+    return { healthy: tunnelReadyFlag };
+  }
+}
+
+export function isTunnelFailureError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /ExitSilent|tunnel not ready|tunnel error|task_exited|task_panicked/i.test(msg);
+}
+
+export function formatKrestGuardError(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (/ExitSilent|tunnel not ready/i.test(msg)) {
+    tunnelReadyFlag = false;
+    return 'Nym exit gateway went silent (ExitSilent). Fail-closed blocked any clearnet fallback — click "Reconnect Fresh Nym Exit" above to pick a new exit node.';
+  }
+  return msg;
+}
+
+/**
+ * Spawns a clean browser context with `?autoconnect=1` so the singleton smolmix-wasm
+ * worker connects to a fresh Nym IPR exit gateway while keeping the localStorage vault intact.
+ */
+export function reconnectFreshTunnel(): void {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  url.searchParams.set('autoconnect', '1');
+  window.location.replace(url.toString());
 }
 
 /**

@@ -6,9 +6,11 @@ import { type LeakEvent, type TelemetryEvent } from '@krestguard/transport';
 import { BEP20_ABI, BNB_NETWORKS, type NetworkKey } from '@/lib/bnbTokens';
 import {
   createFreshBurnerAccount,
+  formatKrestGuardError,
   getKrestGuardPublicClient,
   importPrivateKeyAccount,
   isJitterEnabled,
+  isTunnelFailureError,
   saveLocalVault,
   sendPrivateBnbTransfer,
   setJitterEnabled,
@@ -27,6 +29,7 @@ interface WalletVaultProps {
   onUpdateAccounts: (next: VaultAccount[]) => void;
   onTelemetry: (evt: TelemetryEvent) => void;
   onBlocked: (evt: LeakEvent) => void;
+  onTunnelFailed: (reason: string) => void;
   onTransmittingChange: (busy: boolean) => void;
   recentTelemetry: TelemetryEvent[];
 }
@@ -53,6 +56,7 @@ export function WalletVault({
   onUpdateAccounts,
   onTelemetry,
   onBlocked,
+  onTunnelFailed,
   onTransmittingChange,
   recentTelemetry,
 }: WalletVaultProps) {
@@ -134,7 +138,9 @@ export function WalletVault({
         text: `Synced ${activeAccount.label} (${net.shortName}) strictly over Nym mixnet.`,
       });
     } catch (err) {
-      setStatusMsg({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
+      const msg = formatKrestGuardError(err);
+      if (isTunnelFailureError(err)) onTunnelFailed(msg);
+      setStatusMsg({ kind: 'err', text: msg });
     } finally {
       setBusyAction(null);
       onTransmittingChange(false);
@@ -159,7 +165,9 @@ export function WalletVault({
         text: `Queried all ${accounts.length} wallets sequentially via Nym${jitterOn ? ' with anti-correlation timing jitter' : ''}.`,
       });
     } catch (err) {
-      setStatusMsg({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
+      const msg = formatKrestGuardError(err);
+      if (isTunnelFailureError(err)) onTunnelFailed(msg);
+      setStatusMsg({ kind: 'err', text: msg });
     } finally {
       setBusyAction(null);
       onTransmittingChange(false);
@@ -194,7 +202,9 @@ export function WalletVault({
       });
       setStatusMsg({ kind: 'ok', text: 'Estimated gas and fee through Nym mixnet.' });
     } catch (err) {
-      setStatusMsg({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
+      const msg = formatKrestGuardError(err);
+      if (isTunnelFailureError(err)) onTunnelFailed(msg);
+      setStatusMsg({ kind: 'err', text: msg });
     } finally {
       setBusyAction(null);
       onTransmittingChange(false);
@@ -241,7 +251,9 @@ export function WalletVault({
       });
       await refreshActiveBalances();
     } catch (err) {
-      setStatusMsg({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
+      const msg = formatKrestGuardError(err);
+      if (isTunnelFailureError(err)) onTunnelFailed(msg);
+      setStatusMsg({ kind: 'err', text: msg });
     } finally {
       setBusyAction(null);
       onTransmittingChange(false);

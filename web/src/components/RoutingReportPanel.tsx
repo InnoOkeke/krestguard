@@ -14,6 +14,8 @@ import {
 import { BNB_NETWORKS, type NetworkKey } from '@/lib/bnbTokens';
 import {
   buildOutboundFlowInventory,
+  formatKrestGuardError,
+  isTunnelFailureError,
   runLiveBypassChecks,
   runLiveLatencyBenchmarks,
   runSourceIpComparison,
@@ -34,6 +36,7 @@ interface RoutingReportPanelProps {
   leakEvents: LeakEvent[];
   onTelemetry: (evt: TelemetryEvent) => void;
   onBlocked: (evt: LeakEvent) => void;
+  onTunnelFailed: (reason: string) => void;
   onTransmittingChange: (busy: boolean) => void;
 }
 
@@ -51,6 +54,7 @@ export function RoutingReportPanel({
   leakEvents,
   onTelemetry,
   onBlocked,
+  onTunnelFailed,
   onTransmittingChange,
 }: RoutingReportPanelProps) {
   const net = BNB_NETWORKS[networkKey];
@@ -68,7 +72,9 @@ export function RoutingReportPanel({
       const res = await runSourceIpComparison(onTelemetry);
       onIpComparison(res);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err));
+      const msg = formatKrestGuardError(err);
+      if (isTunnelFailureError(err)) onTunnelFailed(msg);
+      setErrorMsg(msg);
     } finally {
       setBusyStep(null);
       onTransmittingChange(false);
@@ -82,7 +88,9 @@ export function RoutingReportPanel({
       const res = await runLiveBypassChecks(networkKey, { onTelemetry, onBlocked });
       onBypassChecks(res);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err));
+      const msg = formatKrestGuardError(err);
+      if (isTunnelFailureError(err)) onTunnelFailed(msg);
+      setErrorMsg(msg);
     } finally {
       setBusyStep(null);
     }
@@ -96,7 +104,9 @@ export function RoutingReportPanel({
       const res = await runLiveLatencyBenchmarks(networkKey, activeAddress, { onTelemetry, onBlocked });
       onBenchmarks(res);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err));
+      const msg = formatKrestGuardError(err);
+      if (isTunnelFailureError(err)) onTunnelFailed(msg);
+      setErrorMsg(msg);
     } finally {
       setBusyStep(null);
       onTransmittingChange(false);
@@ -117,7 +127,9 @@ export function RoutingReportPanel({
         onBenchmarks(lat);
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err));
+      const msg = formatKrestGuardError(err);
+      if (isTunnelFailureError(err)) onTunnelFailed(msg);
+      setErrorMsg(msg);
     } finally {
       setBusyStep(null);
       onTransmittingChange(false);
