@@ -104,6 +104,16 @@
       "sampleOutput": "block #151658833"
     }
   ],
-  "liveTxProof": null,
+  "liveTxProof": {
+    "wallet": "MetaMask via KrestGuard Local Privacy Bridge (127.0.0.1:8549 -> Nym Mixnet)",
+    "txHash": "0xe00508c24f5f61ee7cb74ffddb90e0177de5864ccf6090c9bb896db5da6c84d6",
+    "explorerUrl": "https://testnet.bscscan.com/tx/0xe00508c24f5f61ee7cb74ffddb90e0177de5864ccf6090c9bb896db5da6c84d6",
+    "from": "0x9fa9c08bb83cf70774fd38ee638ad98d4b6cbdcf",
+    "to": "0x9fa9c08bb83cf70774fd38ee638ad98d4b6cbdcf",
+    "valueBnb": "0.0001",
+    "gasUsed": 21000,
+    "blockNumber": "151658857",
+    "status": "0x1"
+  },
   "bootstrapClearnetSocketCount": 5
 }

@@ -177,7 +177,8 @@ const blockNumber = await client.getBlockNumber(); // 100% routed via Nym, fail-
   - `eth_call` (`USDCMock` BEP-20 `balanceOf + symbol + decimals`): **6,295 ms** via Nym vs. **1,399 ms** direct (+4,896 ms)
   - `eth_estimateGas`: **1,168 ms** via Nym vs. **398 ms** direct (+770 ms)
   - `eth_blockNumber`: **1,092 ms** via Nym vs. **377 ms** direct (+715 ms)
-- **Local Privacy RPC Proxy E2E (`npm run test:proxy`):** Verified live (Exit IP `138.226.252.50`, `Access-Control-Allow-Private-Network: true`, `eth_chainId` `0x61`, `eth_blockNumber` `#151559877` in `788 ms` via `bsc-testnet-dataseed.bnbchain.org`, Kill-Switch `503` `-32099`, `0` direct RPC bypass sockets) and verified working with **Rabby Wallet** on BSC Testnet.
+- **Local Privacy RPC Proxy E2E (`npm run test:proxy`):** Verified live (Exit IP `138.226.252.50`, `Access-Control-Allow-Private-Network: true`, `eth_chainId` `0x61`, `eth_blockNumber` `#151559877` in `788 ms` via `bsc-testnet-dataseed.bnbchain.org`, Kill-Switch `503` `-32099`, `0` direct RPC bypass sockets) and verified working with **Rabby Wallet** & **MetaMask** on BSC Testnet.
+- **Verified Live Existing-Wallet Transaction Broadcast via Nym:** Signed in **MetaMask** and broadcast through KrestGuard's Local Privacy Bridge (`127.0.0.1:8549` → Nym 5-hop mixnet → BSC Testnet) — [`0xe00508c24f5f61ee7cb74ffddb90e0177de5864ccf6090c9bb896db5da6c84d6`](https://testnet.bscscan.com/tx/0xe00508c24f5f61ee7cb74ffddb90e0177de5864ccf6090c9bb896db5da6c84d6) (`0.0001 tBNB`, confirmed in block `#151658857`, `21,000` gas, status `Success`).
 
 Full reproducible report: [ROUTING_REPORT.md](./ROUTING_REPORT.md) and [routing-report.json](./routing-report.json).
 

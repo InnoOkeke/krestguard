@@ -58,3 +58,11 @@
 | BEP-20 Token Read (USDCMock) | `eth_call (balanceOf+symbol+decimals)` | 6295 | 1399 | +4896 | `0 USDCMock` |
 | Gas Estimation (tBNB Transfer) | `eth_estimateGas` | 1168 | 398 | +770 | `21000 gas` |
 | Chain Head Query | `eth_blockNumber` | 1092 | 377 | +715 | `block #151658833` |
+
+## Part 5 — Verified Live BNB Smart Chain Transaction Broadcast Over Nym Mixnet
+
+- **Wallet Flow:** MetaMask → KrestGuard Local Privacy Bridge (`http://127.0.0.1:8549`) → Nym 5-Hop Sphinx Mixnet → BSC Testnet (`Chain ID 97`)
+- **Tx Hash:** [`0xe00508c24f5f61ee7cb74ffddb90e0177de5864ccf6090c9bb896db5da6c84d6`](https://testnet.bscscan.com/tx/0xe00508c24f5f61ee7cb74ffddb90e0177de5864ccf6090c9bb896db5da6c84d6)
+- **From / To:** `0x9fa9c08bb83cf70774fd38ee638ad98d4b6cbdcf`
+- **Value:** `0.0001 tBNB` (`21,000` gas)
+- **Confirmed Block:** `#151658857` (**Status:** `0x1` Success)
