@@ -290,9 +290,11 @@ async function main() {
 
   // 5. Direct clearnet baseline (explicitly marked as baseline measurement)
   phase = 'direct-baseline';
-  console.log('5) Measuring direct clearnet baselines (for Routing Report comparison)...');
+  console.log('5) Measuring direct clearnet baselines (warm TLS, apples-to-apples)...');
   const directIp = await queryEchoIp(fetch);
   const directClient = createPublicClient({ chain: bscTestnet, transport: makeDirectTransport() });
+  // Warm direct TLS connection once on eth_chainId to match mixClient warm TLS state
+  await directClient.getChainId();
   const directBal = await timeAsync(() => directClient.getBalance({ address: targetAddress }));
   const directBep20 = await timeAsync(() =>
     Promise.all([
@@ -337,10 +339,10 @@ async function main() {
       },
       {
         flow: 'Nym Network Topology & IPR Exit Discovery',
-        destination: 'https://validator.nymtech.net',
+        destination: 'https://validator.nymtech.net & https://nymapi.nymtech.net',
         route: 'clearnet',
         purpose: 'Fetches active Nym mixnet topology and exit gateway list',
-        exceptionReason: 'Required Nym bootstrap flow before mixnet packets can be constructed',
+        exceptionReason: '0-hop clearnet bootstrap required before Sphinx packets can be constructed',
       },
       {
         flow: 'Nym Entry Gateway WebSocket',
@@ -463,6 +465,17 @@ function buildMarkdown(r) {
     '| **Nym Bootstrap & Entry Gateway** | Disclosed Clearnet Exception | Required for topology discovery & encrypted Sphinx gateway transport |',
     '| **On-Chain Addresses & Amounts** | Public on BNB Chain | Standard EVM ledger visibility (outside Nym network-privacy scope) |',
     '',
+    '## 5-Hop Nym Sphinx Routing Scope & Exceptions',
+    '',
+    '- **Active SDK Configuration:** `@nymproject/mix-fetch@3.1.2` / `@nymproject/mix-tunnel@0.3.7` (`smolmix-wasm`) with default `disablePoissonTraffic: false` and `disableCoverTraffic: false`.',
+    '- **Connections traversing all 5 Nym hops (`Entry Gateway -> Mix Layer 1 -> Mix Layer 2 -> Mix Layer 3 -> Exit IPR`):**',
+    '  - All `mixFetch` HTTPS requests to BNB Chain JSON-RPC endpoints (`bsc-testnet-dataseed.bnbchain.org`, `bsc-testnet-rpc.publicnode.com`, `bsc-testnet.drpc.org`), Mixnet Echo IP verification (`api.ipify.org`), and internal `mixDNS` lookups inside the tunnel.',
+    '- **Documented Exceptions (do NOT traverse 5 hops):**',
+    '  - `https://validator.nymtech.net` & `https://nymapi.nymtech.net` — **0 hops (clearnet bootstrap)** to fetch mixnet topology & IPR directory.',
+    '  - `wss://<entry-gateway>:9001` — **1st hop ingress (clearnet WebSocket)** carrying Sphinx-encrypted packets into the mixnet.',
+    '  - Direct `api.ipify.org` & direct BSC baseline (audit harness only) — **0 hops (explicit clearnet baseline)** required for IP & latency comparison; direct BSC RPC is physically blocked in the browser app via HTTP CSP.',
+    '  - Optional `http://127.0.0.1:8549` (web cockpit <-> local bridge) — **localhost loopback only**, never leaves the user machine.',
+    '',
     '## Part 1 — Outbound Flow Inventory',
     '',
     '| Flow | Destination | Route | Purpose & Clearnet Exception |',
@@ -489,14 +502,14 @@ function buildMarkdown(r) {
         `| ${b.mechanism} | \`${b.attemptedTarget}\` | **${b.blocked ? 'PASS' : 'FAIL'}** | \`${b.observedError.replace(/\s+/g, ' ').replace(/\|/g, '/').trim()}\` |`,
     ),
     '',
-    '## Part 4 — Latency Comparison Across 4 Real BNB Chain Flows',
+    '## Part 4 — Latency Comparison Across 4 Real BNB Chain Flows (Warm TLS, Apples-to-Apples)',
     '',
     '| Flow | JSON-RPC Method | Mixnet (ms) | Direct (ms) | Overhead (ms) | Output |',
     '| :--- | :--- | ---: | ---: | ---: | :--- |',
-    ...r.latencyBenchmarks.map(
-      (l) =>
-        `| ${l.flowName} | \`${l.rpcMethod}\` | ${l.mixnetMs} | ${l.directMs ?? 'N/A'} | ${l.overheadMs !== null ? `+${l.overheadMs}` : 'N/A'} | \`${l.sampleOutput}\` |`,
-    ),
+    ...r.latencyBenchmarks.map((l) => {
+      const ov = l.overheadMs !== null ? (l.overheadMs >= 0 ? `+${l.overheadMs}` : `${l.overheadMs}`) : 'N/A';
+      return `| ${l.flowName} | \`${l.rpcMethod}\` | ${l.mixnetMs} | ${l.directMs ?? 'N/A'} | ${ov} | \`${l.sampleOutput}\` |`;
+    }),
     '',
   ];
 

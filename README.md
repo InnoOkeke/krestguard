@@ -50,9 +50,14 @@ KrestGuard does **not** claim "zero metadata" or absolute anonymity. Following N
 | **RPC Request Contents** | **Protected** | End-to-end TLS (`rustls` inside `smolmix-wasm`) terminates directly at the destination BSC RPC |
 | **Direct Clearnet RPC Fallback** | **Blocked (Fail-Closed)** | BSC RPC hosts are omitted from HTTP CSP `connect-src` and blocked by `LeakGuard` + transport Kill-Switch |
 | **Multi-Wallet Burst Correlation** | **Reduced** | Optional randomized jitter (`220–780 ms`) staggers multi-wallet queries |
-| **Nym Bootstrap & Entry Gateway** | **Disclosed Clearnet Exception** | Required for topology discovery (`validator.nymtech.net`) and entry gateway `wss://` ingress; gateway sees client IP but never RPC destinations or TLS payloads |
-| **Echo IP Direct Baseline** | **Disclosed Clearnet Exception (User-Triggered)** | Only invoked when the user explicitly runs the Echo IP comparison proof; auto-redacted to `203.0.113.x` |
+| **Nym Bootstrap & Entry Gateway** | **Disclosed Clearnet Exception** | 0-hop bootstrap (`validator.nymtech.net`, `nymapi.nymtech.net`) & 1st-hop entry gateway (`wss://<entry>:9001`); gateway sees client IP but never RPC destinations or TLS payloads |
+| **Echo IP Direct Baseline** | **Disclosed Clearnet Exception (User-Triggered)** | 0-hop baseline only invoked when the user explicitly runs Echo IP comparison; auto-redacted to `203.0.113.x` |
+| **Local Privacy Bridge (`127.0.0.1:8549`)** | **Localhost Loopback Only** | Web cockpit ↔ local bridge never leaves the user's machine; outbound BSC RPC leaves the bridge over the 5-hop Nym mixnet |
 | **On-Chain Addresses & Amounts** | **Public on BNB Chain** | Standard EVM ledger visibility (on-chain address privacy is outside Nym's network-privacy scope) |
+
+### 5-Hop Nym Sphinx Routing Scope (`@nymproject/mix-tunnel@0.3.7`)
+- **Traverses all 5 Nym hops** (`Entry Gateway → Mix Layer 1 → Mix Layer 2 → Mix Layer 3 → Exit IPR`, with default `disablePoissonTraffic: false` and `disableCoverTraffic: false`): all `mixFetch` HTTPS calls to BNB Chain RPCs, Mixnet Echo IP verification, and internal `mixDNS` lookups.
+- **Does NOT traverse 5 hops (explicitly documented):** 0-hop topology bootstrap (`validator.nymtech.net` / `nymapi.nymtech.net`), 1st-hop entry gateway WebSocket (`wss://<entry>:9001`), user-triggered direct Echo IP baseline, and optional `127.0.0.1:8549` localhost loopback.
 
 ---
 
@@ -162,16 +167,16 @@ const blockNumber = await client.getBlockNumber(); // 100% routed via Nym, fail-
 ## Verified Live Routing Report Evidence (BSC Testnet, Chain ID 97)
 
 - **Echo IP Proof (`https://api.ipify.org`):**
-  - CLI Node.js Verifier (`bsc-testnet-dataseed.bnbchain.org`): Mixnet Exit IP `176.124.32.187` vs. redacted Clearnet IP `203.0.113.151` (**PASS — IPs Differ**)
-  - Live Browser Production App (`krestguard.vercel.app`): Mixnet Exit IP `89.36.161.171` vs. redacted Clearnet IP `203.0.113.151` (**PASS — IPs Differ**)
+  - CLI Node.js Verifier (`bsc-testnet-dataseed.bnbchain.org`): Mixnet Exit IP `5.188.183.174` vs. redacted Clearnet IP `203.0.113.151` (**PASS — IPs Differ**)
+  - Live Browser Production App (`krestguard.vercel.app`): Mixnet Exit IP `142.91.109.111` vs. redacted Clearnet IP `203.0.113.151` (**PASS — IPs Differ**)
 - **Browser Network Boundary Verification (`https://krestguard.vercel.app`):** HTTP `200`, `Content-Security-Policy` active, all BSC RPC hosts physically excluded from `connect-src`.
 - **Node.js Socket Audit (`net.client.socket`):** **`0` direct TCP sockets** opened to `bsc-testnet-dataseed.bnbchain.org` across all mixnet RPC flows (**PASS**).
 - **Fail-Closed Bypass & Kill-Switch Proofs:** Both direct `window.fetch` (blocked by CSP + `LeakGuard`) and transport Kill-Switch (`KRESTGUARD_FAIL_CLOSED` / Proxy HTTP `503` `-32099`) hard-block with zero clearnet fallback (**PASS**).
-- **4 Real BNB Chain Testnet Flows Benchmarked (`bsc-testnet-dataseed.bnbchain.org`):**
-  - `eth_getBalance`: **815 ms** via Nym vs. **1,435 ms** direct
-  - `eth_call` (`USDCMock` BEP-20 `balanceOf + symbol + decimals`): **2,820 ms** via Nym vs. **1,161 ms** direct (+1,659 ms)
-  - `eth_estimateGas`: **1,082 ms** via Nym vs. **440 ms** direct (+642 ms)
-  - `eth_blockNumber`: **669 ms** via Nym vs. **402 ms** direct (+267 ms)
+- **4 Real BNB Chain Testnet Flows Benchmarked (Warm TLS, Apples-to-Apples on `bsc-testnet-dataseed.bnbchain.org`):**
+  - `eth_getBalance`: **1,168 ms** via Nym vs. **384 ms** direct (+784 ms)
+  - `eth_call` (`USDCMock` BEP-20 `balanceOf + symbol + decimals`): **6,295 ms** via Nym vs. **1,399 ms** direct (+4,896 ms)
+  - `eth_estimateGas`: **1,168 ms** via Nym vs. **398 ms** direct (+770 ms)
+  - `eth_blockNumber`: **1,092 ms** via Nym vs. **377 ms** direct (+715 ms)
 - **Local Privacy RPC Proxy E2E (`npm run test:proxy`):** Verified live (Exit IP `138.226.252.50`, `Access-Control-Allow-Private-Network: true`, `eth_chainId` `0x61`, `eth_blockNumber` `#151559877` in `788 ms` via `bsc-testnet-dataseed.bnbchain.org`, Kill-Switch `503` `-32099`, `0` direct RPC bypass sockets) and verified working with **Rabby Wallet** on BSC Testnet.
 
 Full reproducible report: [ROUTING_REPORT.md](./ROUTING_REPORT.md) and [routing-report.json](./routing-report.json).

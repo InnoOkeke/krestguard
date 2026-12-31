@@ -41,10 +41,10 @@ interface RoutingReportPanelProps {
 }
 
 const CLI_DIRECT_BASELINES_MS: Record<string, number> = {
-  eth_getBalance: 1435,
-  'eth_call (balanceOf)': 1161,
-  eth_estimateGas: 440,
-  'eth_blockNumber + eth_gasPrice': 402,
+  eth_getBalance: 384,
+  'eth_call (balanceOf)': 1399,
+  eth_estimateGas: 398,
+  'eth_blockNumber + eth_gasPrice': 377,
 };
 
 export function RoutingReportPanel({

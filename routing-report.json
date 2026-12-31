@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T21:46:43.115Z",
+  "generatedAt": "2026-12-31T09:12:40.112Z",
   "environment": "node",
   "appName": "KrestGuard",
   "chainName": "BNB Smart Chain Testnet",
@@ -20,10 +20,10 @@
     },
     {
       "flow": "Nym Network Topology & IPR Exit Discovery",
-      "destination": "https://validator.nymtech.net",
+      "destination": "https://validator.nymtech.net & https://nymapi.nymtech.net",
       "route": "clearnet",
       "purpose": "Fetches active Nym mixnet topology and exit gateway list",
-      "exceptionReason": "Required Nym bootstrap flow before mixnet packets can be constructed"
+      "exceptionReason": "0-hop clearnet bootstrap required before Sphinx packets can be constructed"
     },
     {
       "flow": "Nym Entry Gateway WebSocket",
@@ -41,17 +41,17 @@
     }
   ],
   "ipComparison": {
-    "testedAt": "2026-12-30T21:46:43.115Z",
+    "testedAt": "2026-12-31T09:12:40.112Z",
     "echoService": "https://api.ipify.org",
-    "mixnetIp": "176.124.32.187",
+    "mixnetIp": "5.188.183.174",
     "directIpRedacted": "203.0.113.151 (redacted)",
     "ipsDiffer": true,
-    "mixnetLatencyMs": 9783,
-    "directLatencyMs": 560
+    "mixnetLatencyMs": 11060,
+    "directLatencyMs": 476
   },
   "bypassChecks": [
     {
-      "testedAt": "2026-12-30T21:46:43.116Z",
+      "testedAt": "2026-12-31T09:12:40.113Z",
       "mechanism": "Node.js net.client.socket diagnostics channel",
       "attemptedTarget": "bsc-testnet-dataseed.bnbchain.org",
       "blocked": true,
@@ -59,7 +59,7 @@
       "directSocketsDuringMixnet": 0
     },
     {
-      "testedAt": "2026-12-30T21:46:43.116Z",
+      "testedAt": "2026-12-31T09:12:40.113Z",
       "mechanism": "KrestGuard Transport Fail-Closed Kill-Switch",
       "attemptedTarget": "https://bsc-testnet-dataseed.bnbchain.org (eth_blockNumber)",
       "blocked": true,
@@ -70,38 +70,38 @@
     {
       "flowName": "Native tBNB Balance Check",
       "rpcMethod": "eth_getBalance",
-      "mixnetMs": 815,
-      "directMs": 1435,
-      "overheadMs": -620,
+      "mixnetMs": 1168,
+      "directMs": 384,
+      "overheadMs": 784,
       "ok": true,
       "sampleOutput": "0.0291 tBNB"
     },
     {
       "flowName": "BEP-20 Token Read (USDCMock)",
       "rpcMethod": "eth_call (balanceOf+symbol+decimals)",
-      "mixnetMs": 2820,
-      "directMs": 1161,
-      "overheadMs": 1659,
+      "mixnetMs": 6295,
+      "directMs": 1399,
+      "overheadMs": 4896,
       "ok": true,
       "sampleOutput": "0 USDCMock"
     },
     {
       "flowName": "Gas Estimation (tBNB Transfer)",
       "rpcMethod": "eth_estimateGas",
-      "mixnetMs": 1082,
-      "directMs": 440,
-      "overheadMs": 642,
+      "mixnetMs": 1168,
+      "directMs": 398,
+      "overheadMs": 770,
       "ok": true,
       "sampleOutput": "21000 gas"
     },
     {
       "flowName": "Chain Head Query",
       "rpcMethod": "eth_blockNumber",
-      "mixnetMs": 669,
-      "directMs": 402,
-      "overheadMs": 267,
+      "mixnetMs": 1092,
+      "directMs": 377,
+      "overheadMs": 715,
       "ok": true,
-      "sampleOutput": "block #151567563"
+      "sampleOutput": "block #151658833"
     }
   ],
   "liveTxProof": null,

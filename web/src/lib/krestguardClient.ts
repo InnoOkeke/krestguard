@@ -704,10 +704,10 @@ export function buildOutboundFlowInventory(networkKey: NetworkKey): OutboundFlow
     },
     {
       flow: 'Nym Network Topology & Exit Discovery',
-      destination: 'https://validator.nymtech.net',
+      destination: 'https://validator.nymtech.net & https://nymapi.nymtech.net',
       route: 'clearnet',
-      purpose: 'Downloads active mixnode & IPR gateway directory',
-      exceptionReason: 'Required Nym bootstrap flow prior to constructing Sphinx packets',
+      purpose: 'Downloads active mixnode & IPR gateway directory (0-hop bootstrap)',
+      exceptionReason: 'Required Nym bootstrap flow prior to constructing 5-hop Sphinx packets',
     },
     {
       flow: 'Nym Entry Gateway WebSocket',
